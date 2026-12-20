@@ -4,13 +4,13 @@
 Android's `startLocalOnlyHotspot` creates a local Wi-Fi network but does not provide Internet access to the laptop. This test only observes whether the upstream validated Wi-Fi remains connected while the temporary hotspot is active.
 
 ## Steps (Redmi and Motorola)
-1. Connect the Android phone to a Wi-Fi router with Internet access.
-2. Disable **mobile data** manually. Do not disable the SIM itself; cellular network visibility alone does not prove mobile Internet usage.
-3. Open WiFiBridge Phase 2 Lab and select **Refresh compatibility report**.
-4. Press **Start local hotspot test**. Grant the narrowly-scoped runtime permission when prompted.
-5. Wait for a status of `ACTIVE` or `FAILED`; check `Validated Wi-Fi after hotspot started`.
-6. To test that the access point is visible, keep the app open in the foreground and connect the Windows 11 laptop to the displayed hotspot name using its temporary password. Windows may correctly show **No Internet** — that is expected in Phase 2.
-7. Press **Stop hotspot test**. Confirm the hotspot disappears from the laptop's network list, then select **Share redacted report** and send only the exported text.
+1. **Uninstall any previously installed WiFiBridge Phase 1 debug APK** before installing Phase 2. Cloud-built debug APKs currently use different ephemeral signing certificates, so Android will reject an in-place update.\n2. Connect the Android phone to a Wi-Fi router with Internet access.
+3. Disable **mobile data** manually. Do not disable the SIM itself; cellular network visibility alone does not prove mobile Internet usage.
+4. Open WiFiBridge Phase 2 Lab and select **Refresh compatibility report**.
+5. Press **Start local hotspot test**. Grant the narrowly-scoped runtime permission when prompted.
+6. Wait for a status of `ACTIVE` or `FAILED`; check `Validated Wi-Fi after hotspot started`.
+7. To test that the access point is visible, keep the app open in the foreground and connect the Windows 11 laptop to the displayed hotspot name using its temporary password. Windows may correctly show **No Internet** — that is expected in Phase 2.
+8. Press **Stop hotspot test**. Confirm the hotspot disappears from the laptop's network list, then select **Share redacted report** and send only the exported text.
 
 ## Android permissions
 - Android 13+ (API 33+): **Nearby Wi-Fi devices**, requested only when the user starts the test.
