@@ -1,6 +1,6 @@
 # WiFiBridge — Android 10+ Wi-Fi sharing research app (Phase 1)
 
-**Status:** Source implemented. Pure-Kotlin core smoke tests executed successfully (31 checks). **Android APK not compiled or device-tested in this environment. No hotspot, local TCP relay or Wi-Fi internet sharing yet.**
+**Status:** Phase 1 source and Android debug APK compiled successfully on GitHub Actions; JVM tests passed, and the pure-Kotlin core passed 31 smoke assertions. **Not yet installed or device-tested. No hotspot, local TCP relay or Wi-Fi internet sharing yet.**
 
 WiFiBridge aims to help compatible Android phones share their existing Wi-Fi Internet connection with a laptop, without root and without a laptop companion app. Android OEM/firmware restrictions mean universal support cannot be guaranteed.
 
@@ -23,7 +23,7 @@ WiFiBridge aims to help compatible Android phones share their existing Wi-Fi Int
 5. APK should appear at `app/build/outputs/apk/debug/app-debug.apk` **after a successful build**.
 6. Install on your Android phone and select **Refresh compatibility report**. Optionally use **Share redacted report** to share it manually. It does **not** test hotspot sharing yet.
 
-You can build an APK without local Android Studio using the included GitHub Actions workflow after pushing the project to a repository; check the build log and download the **debug artifact** only after CI succeeds.
+You can build an APK without Android Studio using the included GitHub Actions workflow. The first verified successful run is [Phase 1 build #50600249174](https://github.com/ASumit30/WiFiBridge/actions/runs/50600249174). Download the `wifibridge-phase1-debug-apk` artifact on that run, extract `app-debug.apk`, and install it only on a trusted test phone.
 
 ## Offline pure-Kotlin smoke test
 `bash scripts/smoke-core.sh` (needs a local `kotlinc` command; no network/SDK required).
@@ -32,7 +32,7 @@ You can build an APK without local Android Studio using the included GitHub Acti
 Phase 1 does not start a hotspot, relay TCP traffic, forward packets, modify tethering settings, alter Wi-Fi, or ask for elevated permissions. Wi-Fi concurrency requires physical test evidence. A reported concurrency flag is not proof of Internet sharing.
 
 ## GitHub/cloud builds
-See [REPOSITORY_SETUP.md](REPOSITORY_SETUP.md). You do **not** need Android Studio when GitHub Actions builds the debug APK. The repository must first exist under your account; this ZIP is not evidence that it has been created or that Actions succeeded.
+See [REPOSITORY_SETUP.md](REPOSITORY_SETUP.md). You do **not** need Android Studio when GitHub Actions builds the debug APK. The repository is published under ASumit30; check Actions for the latest build status.
 
 ## Next phase
 See [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md) and [test plan](docs/TEST-PLAN.md).
