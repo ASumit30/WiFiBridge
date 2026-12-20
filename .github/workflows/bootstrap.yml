@@ -24,7 +24,7 @@ jobs:
           tar -tJf /tmp/wifibridge-source.tar.xz | head -45
           tar -xJf /tmp/wifibridge-source.tar.xz -C .
           rm -rf seed
-          rm -f .github/workflows/bootstrap.yml
+          git restore --source=HEAD -- .github/workflows/build.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
