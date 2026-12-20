@@ -1,0 +1,34 @@
+name: Device compatibility report
+description: Report observed Android Wi-Fi compatibility without private identifiers
+title: "Compatibility: [model]"
+body:
+  - type: markdown
+    attributes:
+      value: "Do not include SSID, hotspot passwords, IP/MAC addresses, private browsing destinations, or screenshots containing sensitive details."
+  - type: input
+    id: model
+    attributes:
+      label: Manufacturer and model
+      placeholder: "Motorola Moto G84 5G"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android API and OEM software build
+    validations:
+      required: true
+  - type: dropdown
+    id: concurrency
+    attributes:
+      label: STA/AP concurrency API result
+      options: ["Reported yes", "Reported no", "Not exposed", "Query failed", "Not tested"]
+  - type: dropdown
+    id: hotspot
+    attributes:
+      label: Local-only hotspot + upstream Wi-Fi result
+      options: ["Passed", "Failed", "Not tested"]
+  - type: textarea
+    id: notes
+    attributes:
+      label: Non-sensitive observations and error codes
