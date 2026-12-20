@@ -1,0 +1,52 @@
+name: Initialize WiFiBridge source and compile Android
+on:
+  push:
+    paths:
+      - 'seed/**'
+      - '.github/workflows/bootstrap.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import-and-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and import source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat seed/part0.b64 seed/part1.b64 seed/part2.b64 | base64 --decode > /tmp/wifibridge-source.tar.xz
+          echo "b111e5ec7ca7550fe5f47a15aa691d9ad0065b75cf259b19f0abc6493a422872  /tmp/wifibridge-source.tar.xz" | sha256sum --check
+          tar -tJf /tmp/wifibridge-source.tar.xz | head -45
+          tar -xJf /tmp/wifibridge-source.tar.xz -C .
+          rm -rf seed
+          rm -f .github/workflows/bootstrap.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "feat: import WiFiBridge Android project and CI"
+          git push origin HEAD:main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android platform
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Run JVM unit tests
+        run: gradle --no-daemon :core:model:test :core:transport:test
+      - name: Compile Android debug APK
+        run: gradle --no-daemon :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WiFiBridge-phase1-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
