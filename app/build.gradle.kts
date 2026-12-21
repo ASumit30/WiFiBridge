@@ -6,8 +6,8 @@ android {
         applicationId = "org.wifibridge.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 200
-        versionName = "0.2.0-hotspot-lab"
+        versionCode = 210
+        versionName = "0.2.1-background-lab"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
