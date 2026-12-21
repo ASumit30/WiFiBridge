@@ -49,6 +49,11 @@ class WifiConnectProxyServer(
     val isRunning: Boolean get() = live
     val listenAddress: String get() = localInterface.displayIp
 
+    /** True only while the original validated Wi-Fi Network is still selected. */
+    fun upstreamStillValid(): Boolean = live && try {
+        upstreamMonitor.requireValidatedWifi() == initialUpstream
+    } catch (_: Exception) { false }
+
     @Synchronized
     @Throws(IOException::class)
     fun start() {
@@ -161,6 +166,8 @@ class WifiConnectProxyServer(
             val up = Thread({
                 try {
                     pump(client, target)
+                } catch (_: IOException) {
+                    // Normal tunnel shutdown or Wi-Fi loss; never log destinations.
                 } finally {
                     safeClose(target)
                     safeClose(client)
