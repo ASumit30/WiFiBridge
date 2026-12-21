@@ -41,19 +41,23 @@ class LocalHotspotExperiment(
     fun start() {
         if (runningOrStarting) return
         val before = observe()
+        val radioBefore = readWifiRadioEnabled()
         details = null
         if (before.vpnDetected) {
-            report = LocalHotspotReport(HotspotPhase.FAILED, before.validatedWifiVisible, reasonCode = "VPN_DETECTED")
+            report = LocalHotspotReport(HotspotPhase.FAILED, before.validatedWifiVisible, reasonCode = "VPN_DETECTED", wifiRadioEnabledBefore = radioBefore)
             onChanged()
             return
         }
         if (!before.validatedWifiVisible) {
-            report = LocalHotspotReport(HotspotPhase.FAILED, false, reasonCode = "NO_VALIDATED_WIFI_UPSTREAM")
+            report = LocalHotspotReport(HotspotPhase.FAILED, false, reasonCode = "NO_VALIDATED_WIFI_UPSTREAM", wifiRadioEnabledBefore = radioBefore)
             onChanged()
             return
         }
         val attempt = ++epoch
-        report = LocalHotspotReport(HotspotPhase.STARTING, wifiValidatedBefore = true, reasonCode = "WAITING_FOR_ANDROID")
+        report = LocalHotspotReport(
+            HotspotPhase.STARTING, wifiValidatedBefore = true,
+            reasonCode = "WAITING_FOR_ANDROID", wifiRadioEnabledBefore = radioBefore
+        )
         onChanged()
         try {
             wifi.startLocalOnlyHotspot(object : WifiManager.LocalOnlyHotspotCallback() {
@@ -69,6 +73,9 @@ class LocalHotspotExperiment(
                         phase = HotspotPhase.ACTIVE,
                         wifiValidatedAfterStart = network.validatedWifiVisible,
                         wifiStayedValidated = network.validatedWifiVisible,
+                        wifiRadioEnabledAtStart = readWifiRadioEnabled(),
+                        wifiNetworkVisibleAtStart = network.wifiNetworkVisible,
+                        observedSamples = 1,
                         reasonCode = if (network.validatedWifiVisible) "HOTSPOT_STARTED_UPSTREAM_PRESENT"
                             else "HOTSPOT_STARTED_UPSTREAM_NOT_VALIDATED"
                     )
@@ -107,13 +114,32 @@ class LocalHotspotExperiment(
     fun refreshObservation() {
         if (report.phase != HotspotPhase.ACTIVE) return
         val network = observe()
+        val radioEnabled = readWifiRadioEnabled()
+        report = report.copy(observedSamples = report.observedSamples + 1)
         if (network.vpnDetected) {
+            report = report.copy(
+                wifiRadioEnabledAtFailure = radioEnabled,
+                wifiNetworkVisibleAtFailure = network.wifiNetworkVisible
+            )
             stop("VPN_DETECTED_AUTO_STOP")
             return
         }
         if (!network.validatedWifiVisible) {
-            report = report.copy(wifiStayedValidated = false)
-            stop("UPSTREAM_WIFI_LOST_AUTO_STOP")
+            // This deliberately does NOT keep the hotspot running and does
+            // NOT enable cellular fallback. We record the failing condition
+            // before closing the reservation so users can distinguish an
+            // Android radio transition from a router or validation failure.
+            val code = when {
+                radioEnabled == false -> "WIFI_RADIO_DISABLED_DURING_HOTSPOT"
+                !network.wifiNetworkVisible -> "UPSTREAM_WIFI_NETWORK_DISCONNECTED"
+                else -> "UPSTREAM_WIFI_PRESENT_BUT_UNVALIDATED"
+            }
+            report = report.copy(
+                wifiStayedValidated = false,
+                wifiRadioEnabledAtFailure = radioEnabled,
+                wifiNetworkVisibleAtFailure = network.wifiNetworkVisible
+            )
+            stop(code)
             return
         }
         report = report.copy(
@@ -122,6 +148,15 @@ class LocalHotspotExperiment(
             reasonCode = "HOTSPOT_RUNNING_WIFI_VALIDATED"
         )
         onChanged()
+    }
+
+    /** We never ask Android to enable or disable Wi-Fi; read-only evidence. */
+    private fun readWifiRadioEnabled(): Boolean? = try {
+        wifi.isWifiEnabled
+    } catch (_: SecurityException) {
+        null
+    } catch (_: RuntimeException) {
+        null
     }
 
     /** Stop also invalidates a pending Android start callback. */
