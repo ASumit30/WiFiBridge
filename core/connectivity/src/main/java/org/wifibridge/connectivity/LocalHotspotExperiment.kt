@@ -13,7 +13,7 @@ import org.wifibridge.model.NetworkObservation
 data class HotspotConnectionDetails(val ssid: String, val passphrase: String)
 
 /**
- * User-controlled, foreground-Activity-only LocalOnlyHotspot experiment.
+ * User-controlled LocalOnlyHotspot experiment, now owned by a foreground Service.
  *
  * This does NOT activate system Internet tethering or relay packets. All
  * callbacks are posted to the main thread. On stop, the reservation is closed.
