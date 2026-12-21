@@ -11,11 +11,14 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.view.View
+import android.view.WindowManager
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.wifibridge.connectivity.AndroidCapabilityReader
+import org.wifibridge.connectivity.HotspotConnectionDetails
 import org.wifibridge.connectivity.WifiUpstreamMonitor
 import org.wifibridge.model.PrivacyReport
 import org.wifibridge.model.SharingModePlanner
@@ -42,6 +45,13 @@ class MainActivity : Activity() {
     }
     private lateinit var status: TextView
     private lateinit var hotspotInfo: TextView
+    private lateinit var qrImage: ImageView
+    private lateinit var qrButton: Button
+    private lateinit var passwordButton: Button
+    private var qrVisible = false
+    private var passwordVisible = false
+    private var activeSessionCredentials: HotspotConnectionDetails? = null
+    private var renderedQrCredentials: HotspotConnectionDetails? = null
     private lateinit var startButton: Button
     private lateinit var stopButton: Button
     private var report = "Not checked yet."
@@ -88,8 +98,33 @@ class MainActivity : Activity() {
             setTextIsSelectable(true)
         }
         root.addView(hotspotInfo)
+        qrButton = Button(this).apply {
+            text = "Show pairing QR code"
+            setOnClickListener {
+                qrVisible = !qrVisible
+                if (qrVisible) passwordVisible = false
+                renderReport()
+            }
+        }
+        root.addView(qrButton)
+        qrImage = ImageView(this).apply {
+            contentDescription = "Private Wi-Fi pairing QR code. Scan with Windows Camera app."
+            val size = (resources.displayMetrics.density * 248).toInt()
+            layoutParams = LinearLayout.LayoutParams(size, size)
+            visibility = View.GONE
+        }
+        root.addView(qrImage)
+        passwordButton = Button(this).apply {
+            text = "Show password (manual fallback)"
+            setOnClickListener {
+                passwordVisible = !passwordVisible
+                if (passwordVisible) qrVisible = false
+                renderReport()
+            }
+        }
+        root.addView(passwordButton)
         root.addView(TextView(this).apply {
-            text = "Credentials appear here only while the hotspot is active. They are NOT included in shared reports or notifications. Avoid sharing password screenshots."
+            text = "Windows 11: open Camera, choose barcode mode, scan the QR code on this phone, then confirm the Wi-Fi connection. QR and password are temporary secrets. Screenshot capture is disabled while either is visible."
             textSize = 12f
         })
         root.addView(Button(this).apply {
@@ -124,6 +159,13 @@ class MainActivity : Activity() {
             bound = false
             sessionService = null
         }
+        // Only temporary credentials leave the UI; the service keeps the hotspot.
+        qrVisible = false
+        passwordVisible = false
+        activeSessionCredentials = null
+        renderedQrCredentials = null
+        if (::qrImage.isInitialized) qrImage.setImageDrawable(null)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         monitor.stop()
         super.onStop()
     }
@@ -196,9 +238,47 @@ class MainActivity : Activity() {
         startButton.isEnabled = !running
         stopButton.isEnabled = running
         val details = sessionService?.details
+        if (details != activeSessionCredentials) {
+            activeSessionCredentials = details
+            renderedQrCredentials = null
+            qrVisible = false
+            passwordVisible = false
+            qrImage.setImageDrawable(null)
+        }
         hotspotInfo.visibility = if (details != null) View.VISIBLE else View.GONE
         hotspotInfo.text = if (details == null) "" else
-            "LOCAL HOTSPOT ONLY (no Internet)\nName: ${details.ssid}\nPassword: ${details.passphrase}"
+            "LOCAL HOTSPOT ONLY (no Internet)\nName: ${details.ssid}" +
+            if (passwordVisible) "\nPassword: ${details.passphrase}" else ""
+        qrButton.visibility = if (details != null) View.VISIBLE else View.GONE
+        passwordButton.visibility = if (details != null) View.VISIBLE else View.GONE
+        qrButton.text = if (qrVisible) "Hide pairing QR code" else "Show pairing QR code"
+        passwordButton.text = if (passwordVisible) "Hide password" else "Show password (manual fallback)"
+        if (details != null && qrVisible) {
+            // A QR encodes the current session's SSID and password. Do not
+            // write it to files, Android clipboard, diagnostics or logs.
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            if (renderedQrCredentials != details) {
+                try {
+                    qrImage.setImageBitmap(WifiQrBitmap.create(details.ssid, details.passphrase))
+                    renderedQrCredentials = details
+                } catch (_: RuntimeException) {
+                    qrVisible = false
+                    qrImage.setImageDrawable(null)
+                    renderedQrCredentials = null
+                    qrButton.text = "QR unavailable — use password option"
+                }
+            }
+        }
+        qrImage.visibility = if (details != null && qrVisible) View.VISIBLE else View.GONE
+        if (!qrVisible) {
+            qrImage.setImageDrawable(null)
+            renderedQrCredentials = null
+        }
+        if (qrVisible || passwordVisible) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
     }
 
     private fun shareReport() {
