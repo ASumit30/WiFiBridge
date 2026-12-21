@@ -18,6 +18,11 @@ data class LocalHotspotReport(
     val wifiRadioEnabledAtFailure: Boolean? = null,
     val wifiNetworkVisibleAtStart: Boolean? = null,
     val wifiNetworkVisibleAtFailure: Boolean? = null,
+    val defaultValidatedBefore: Boolean? = null,
+    val defaultValidatedAtStart: Boolean? = null,
+    val defaultValidatedAtFailure: Boolean? = null,
+    val defaultCellularAtStart: Boolean? = null,
+    val defaultCellularAtFailure: Boolean? = null,
     val observedSamples: Int = 0
 ) {
     fun redactedText(): String = buildString {
@@ -32,7 +37,12 @@ data class LocalHotspotReport(
         appendLine("Wi-Fi network visible when hotspot started: ${wifiNetworkVisibleAtStart ?: "NOT_MEASURED"}")
         appendLine("Wi-Fi radio enabled at failure: ${wifiRadioEnabledAtFailure ?: "NOT_MEASURED"}")
         appendLine("Wi-Fi network visible at failure: ${wifiNetworkVisibleAtFailure ?: "NOT_MEASURED"}")
-        appendLine("Number of validated-upstream observation samples: $observedSamples")
+        appendLine("Default internet route validated before: ${defaultValidatedBefore ?: "NOT_MEASURED"}")
+        appendLine("Default internet route validated at start: ${defaultValidatedAtStart ?: "NOT_MEASURED"}")
+        appendLine("Default internet route validated at failure: ${defaultValidatedAtFailure ?: "NOT_MEASURED"}")
+        appendLine("Default internet route cellular at start: ${defaultCellularAtStart ?: "NOT_MEASURED"}")
+        appendLine("Default internet route cellular at failure: ${defaultCellularAtFailure ?: "NOT_MEASURED"}")
+        appendLine("Number of observation samples: $observedSamples")
         appendLine("Result code: $reasonCode")
         appendLine("Local hotspot DOES NOT grant Internet access to connected devices.")
         appendLine("No hotspot SSID or password is included.")
