@@ -132,9 +132,8 @@ class HotspotSessionService : Service() {
         override fun run() {
             if (!sessionStarted || shuttingDown) return
             experiment.refreshObservation()
-            if (proxyRunning) {
-                try { wifiMonitor.requireValidatedWifi() }
-                catch (_: Exception) { stopProxyOnNetworkLoss() }
+            if (proxyRunning && internetProxy?.upstreamStillValid() != true) {
+                stopProxyOnNetworkLoss()
             }
             if (sessionStarted && !shuttingDown) {
                 main.postDelayed(this, 2500L)
@@ -150,9 +149,8 @@ class HotspotSessionService : Service() {
             main.post {
                 if (sessionStarted && !shuttingDown) {
                     experiment.refreshObservation()
-                    if (proxyRunning) {
-                        try { wifiMonitor.requireValidatedWifi() }
-                        catch (_: Exception) { stopProxyOnNetworkLoss() }
+                    if (proxyRunning && internetProxy?.upstreamStillValid() != true) {
+                        stopProxyOnNetworkLoss()
                     }
                     onStateChanged?.invoke()
                 }
