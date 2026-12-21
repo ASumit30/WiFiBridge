@@ -20,7 +20,12 @@ data class NetworkObservation(
     val wifiNetworkVisible: Boolean,
     val validatedWifiVisible: Boolean,
     val vpnDetected: Boolean,
-    val cellularNetworkVisible: Boolean
+    val cellularNetworkVisible: Boolean,
+    // Default network describes *this app's* system-selected route, not all Wi-Fi.
+    val defaultNetworkPresent: Boolean? = null,
+    val defaultNetworkWifi: Boolean? = null,
+    val defaultNetworkValidated: Boolean? = null,
+    val defaultNetworkCellular: Boolean? = null
 )
 
 data class ModeAssessment(
