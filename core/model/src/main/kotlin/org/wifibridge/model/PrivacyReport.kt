@@ -19,7 +19,7 @@ object PrivacyReport {
         appendLine("Default network uses Wi-Fi: ${network.defaultNetworkWifi ?: "NOT_MEASURED"}")
         appendLine("Default network uses cellular: ${network.defaultNetworkCellular ?: "NOT_MEASURED"}")
         appendLine("Default network Internet-validated: ${network.defaultNetworkValidated ?: "NOT_MEASURED"}")
-        appendLine("Wi-Fi-to-Wi-Fi sharing: NOT TESTED")
+        appendLine("Native Wi-Fi-to-Wi-Fi tethering: NOT IMPLEMENTED; experimental HTTPS proxy is separate")
         appendLine("HTTP CONNECT proxy: check separate live Phase 3 session status")
         appendLine("Native Internet tethering: NOT IMPLEMENTED; experimental proxy-aware HTTPS only")
         appendLine("No SSID, Wi-Fi password, MAC or IP address collected.")
