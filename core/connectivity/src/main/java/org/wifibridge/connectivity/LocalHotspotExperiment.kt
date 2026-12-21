@@ -54,10 +54,21 @@ class LocalHotspotExperiment(
             onChanged()
             return
         }
+        if (before.defaultNetworkCellular == true) {
+            report = LocalHotspotReport(
+                HotspotPhase.FAILED, before.validatedWifiVisible,
+                reasonCode = "CELLULAR_DEFAULT_ROUTE_REJECTED",
+                wifiRadioEnabledBefore = radioBefore,
+                defaultValidatedBefore = before.defaultNetworkValidated
+            )
+            onChanged()
+            return
+        }
         val attempt = ++epoch
         report = LocalHotspotReport(
             HotspotPhase.STARTING, wifiValidatedBefore = true,
-            reasonCode = "WAITING_FOR_ANDROID", wifiRadioEnabledBefore = radioBefore
+            reasonCode = "WAITING_FOR_ANDROID", wifiRadioEnabledBefore = radioBefore,
+            defaultValidatedBefore = before.defaultNetworkValidated
         )
         onChanged()
         try {
@@ -76,6 +87,8 @@ class LocalHotspotExperiment(
                         wifiStayedValidated = network.validatedWifiVisible,
                         wifiRadioEnabledAtStart = readWifiRadioEnabled(),
                         wifiNetworkVisibleAtStart = network.wifiNetworkVisible,
+                        defaultValidatedAtStart = network.defaultNetworkValidated,
+                        defaultCellularAtStart = network.defaultNetworkCellular,
                         observedSamples = 1,
                         reasonCode = if (network.validatedWifiVisible) "HOTSPOT_STARTED_UPSTREAM_PRESENT"
                             else "HOTSPOT_STARTED_UPSTREAM_NOT_VALIDATED"
@@ -120,12 +133,18 @@ class LocalHotspotExperiment(
         if (network.vpnDetected) {
             report = report.copy(
                 wifiRadioEnabledAtFailure = radioEnabled,
-                wifiNetworkVisibleAtFailure = network.wifiNetworkVisible
+                wifiNetworkVisibleAtFailure = network.wifiNetworkVisible,
+                defaultValidatedAtFailure = network.defaultNetworkValidated,
+                defaultCellularAtFailure = network.defaultNetworkCellular
             )
             stop("VPN_DETECTED_AUTO_STOP")
             return
         }
-        if (!network.validatedWifiVisible) {
+        if (!network.validatedWifiVisible ||
+            network.defaultNetworkCellular == true ||
+            network.defaultNetworkPresent == false ||
+            network.defaultNetworkValidated == false
+        ) {
             // This deliberately does NOT keep the hotspot running and does
             // NOT enable cellular fallback. We record the failing condition
             // before closing the reservation so users can distinguish an
@@ -134,7 +153,9 @@ class LocalHotspotExperiment(
             report = report.copy(
                 wifiStayedValidated = false,
                 wifiRadioEnabledAtFailure = radioEnabled,
-                wifiNetworkVisibleAtFailure = network.wifiNetworkVisible
+                wifiNetworkVisibleAtFailure = network.wifiNetworkVisible,
+                defaultValidatedAtFailure = network.defaultNetworkValidated,
+                defaultCellularAtFailure = network.defaultNetworkCellular
             )
             stop(code)
             return
