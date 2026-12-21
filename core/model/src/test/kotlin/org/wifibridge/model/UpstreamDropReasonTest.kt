@@ -52,4 +52,25 @@ class UpstreamDropReasonTest {
                 validatedWifiVisible = false, cellularNetworkVisible = true
             )))
     }
+
+    @Test fun detectDefaultRouteLostEvenWhenWifiUpstreamValidated() {
+        assertEquals("DEFAULT_ROUTE_UNVALIDATED",
+            UpstreamDropReason.classify(true, validated.copy(
+                defaultNetworkPresent = true, defaultNetworkWifi = true,
+                defaultNetworkValidated = false
+            )))
+    }
+
+    @Test fun detectUnexpectedCellularDefaultEvenIfWifiValidated() {
+        assertEquals("DEFAULT_ROUTE_SWITCHED_TO_CELLULAR",
+            UpstreamDropReason.classify(true, validated.copy(
+                defaultNetworkPresent = true, defaultNetworkCellular = true,
+                defaultNetworkValidated = true
+            )))
+    }
+
+    @Test fun detectDefaultRouteMissingWithoutCallingRadioOff() {
+        assertEquals("DEFAULT_ROUTE_MISSING",
+            UpstreamDropReason.classify(true, validated.copy(defaultNetworkPresent = false)))
+    }
 }
