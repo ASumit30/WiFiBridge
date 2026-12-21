@@ -1,6 +1,6 @@
 # WiFiBridge — Android 10+ Wi-Fi networking research app
 
-**Status:** Phase 1 compiled successfully and was installed on a Redmi Note 12 Pro 5G (Android 14, API 34). That phone reported STA/AP concurrency support and validated Wi-Fi; **actual hotspot concurrency has not been tested yet**. The Phase 2 branch introduces an opt-in local-only hotspot experiment. **No HTTP proxy or Internet forwarding has been implemented.**
+**Status:** Redmi Note 12 Pro 5G (Android 14) has physically maintained its Wi-Fi upstream while Windows 11 connected to the Android LocalOnlyHotspot, and the connection survived pressing Home. Phase 3 adds a **new authenticated HTTPS CONNECT proxy prototype** that compiles and passes JVM tests, but has **not yet been tested for real Internet access on Windows**. No system-wide NAT, transparent tethering or universal application support.
 
 WiFiBridge aims to help compatible Android phones share their existing Wi-Fi Internet connection with a laptop, without root and without a laptop companion app. Android OEM/firmware restrictions mean universal support cannot be guaranteed.
 
@@ -9,12 +9,13 @@ WiFiBridge aims to help compatible Android phones share their existing Wi-Fi Int
 - Device/OS capability evidence including STA/AP concurrency (where exposed) and Wi-Fi Direct feature.
 - Observes Wi-Fi transport, Android Internet validation, cellular visibility, and active VPN.
 - Policy gates that refuse cellular and VPN fallback or unvalidated Wi-Fi.
-- Network-specific DNS and outbound socket creation via Android `Network` (currently not invoked by UI; reserved for Phase 2).
-- HTTP CONNECT-only protocol parser, temporary proxy credentials and public-address filters (no running proxy).
+- Phase 3 Internet proxy: Wi-Fi-network-specific DNS via `Network.getAllByName()` and outbound sockets via `Network.socketFactory`, blocked on cellular/VPN/lost Wi-Fi.
+- HTTP CONNECT-only authenticated TCP/443 proxy with randomized per-start credentials, explicit hotspot IP binding and public-address checks. **Not yet validated on real laptop browsing**.
 - Deterministic session-lifecycle state machine for Phase 2, including immediate stop transitions on Wi-Fi/VPN/permission loss.
 - Phase 1 diagnostic Activity with explicit manual report sharing; no SSIDs, passwords, GPS, IP/MAC addresses or unique device identifiers in reports.
 - Phase 2 branch: opt-in LocalOnlyHotspot experiment, Android 13+ Nearby Wi-Fi permission, upstream preservation checks, lifecycle cleanup, and secret-free export. [Testing instructions](docs/PHASE2-HOTSPOT-TEST.md).
 - JVM tests, local Kotlin CLI smoke test and CI workflow.
+- [Phase 3 Windows 11 HTTPS proxy setup and security guidance](docs/PHASE3-HTTPS-PROXY.md).
 
 - Experimental offline Wi-Fi QR pairing to avoid retyping newly generated credentials on Windows 11; sensitive QR and password are hidden by default and cannot be screenshotted while revealed. See [QR pairing](docs/QR-PAIRING.md).
 
@@ -24,7 +25,7 @@ WiFiBridge aims to help compatible Android phones share their existing Wi-Fi Int
 3. If Android Studio asks for a Gradle distribution, select/use **Gradle 8.9**. This archive deliberately doesn't contain an unverified Gradle wrapper JAR.
 4. Sync Gradle. Run `:core:model:test`, `:core:transport:test`, then `:app:assembleDebug`.
 5. APK should appear at `app/build/outputs/apk/debug/app-debug.apk` **after a successful build**.
-6. Install on your Android phone and select **Refresh compatibility report**. On Phase 2 builds, the optional **Start local hotspot test** only checks concurrent Wi-Fi and local hotspot operation; it does **not** share Internet.
+6. Install on your Android phone and select **Refresh compatibility report**. On Phase 3 builds, connect Windows to the local hotspot, then configure the authenticated Wi-Fi-only HTTPS proxy per [Phase 3 guide](docs/PHASE3-HTTPS-PROXY.md).
 
 You can build an APK without Android Studio using the included GitHub Actions workflow. The first verified successful run is [Phase 1 build #50600249174](https://github.com/ASumit30/WiFiBridge/actions/runs/50600249174). Download the `wifibridge-phase1-debug-apk` artifact on that run, extract `app-debug.apk`, and install it only on a trusted test phone.
 
@@ -32,13 +33,13 @@ You can build an APK without Android Studio using the included GitHub Actions wo
 `bash scripts/smoke-core.sh` (needs a local `kotlinc` command; no network/SDK required).
 
 ## Scope boundaries
-Phase 1 does not start a hotspot. Phase 2 can start an explicitly requested **local-only hotspot** via public Android APIs; this does not relay TCP traffic, forward Internet packets or alter system tethering. Wi-Fi concurrency requires physical test evidence; the Android capability flag alone is not proof of Internet sharing.
+Phase 1 observes capabilities. Phase 2 starts an opt-in **local-only hotspot**. Phase 3 uses an authenticated, user-enabled TCP/443 HTTP CONNECT proxy for proxy-aware HTTPS clients, without root or system NAT. It is not native Android tethering and it does not support UDP, every Windows application or a guaranteed full-Internet Windows status. Browser testing remains pending.
 
 ## GitHub/cloud builds
 See [REPOSITORY_SETUP.md](REPOSITORY_SETUP.md). You do **not** need Android Studio when GitHub Actions builds the debug APK. The repository is published under ASumit30; check Actions for the latest build status.
 
 ## Next phase
-Continue controlled hotspot experiments and collect redacted reports from Redmi Note 12 Pro 5G and Moto G84 5G before enabling a TCP proxy. See [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md) and [test plan](docs/TEST-PLAN.md).
+Confirm real HTTPS browsing using the Phase 3 Wi-Fi-only proxy with mobile data disabled on Redmi + Windows 11; test authentication, Wi-Fi-loss shutdown and cleanup before trying remote Moto G84. Never claim success from build-only evidence. See [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md) and [test plan](docs/TEST-PLAN.md).
 
 ## Official API references
 - https://developer.android.com/reference/android/net/wifi/WifiManager
