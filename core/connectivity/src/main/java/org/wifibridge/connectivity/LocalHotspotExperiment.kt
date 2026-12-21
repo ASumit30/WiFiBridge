@@ -8,6 +8,7 @@ import android.os.Looper
 import org.wifibridge.model.HotspotPhase
 import org.wifibridge.model.LocalHotspotReport
 import org.wifibridge.model.NetworkObservation
+import org.wifibridge.model.UpstreamDropReason
 
 /** On-screen only: these secrets are NEVER added to the exported report. */
 data class HotspotConnectionDetails(val ssid: String, val passphrase: String)
@@ -129,11 +130,7 @@ class LocalHotspotExperiment(
             // NOT enable cellular fallback. We record the failing condition
             // before closing the reservation so users can distinguish an
             // Android radio transition from a router or validation failure.
-            val code = when {
-                radioEnabled == false -> "WIFI_RADIO_DISABLED_DURING_HOTSPOT"
-                !network.wifiNetworkVisible -> "UPSTREAM_WIFI_NETWORK_DISCONNECTED"
-                else -> "UPSTREAM_WIFI_PRESENT_BUT_UNVALIDATED"
-            }
+            val code = UpstreamDropReason.classify(radioEnabled, network)
             report = report.copy(
                 wifiStayedValidated = false,
                 wifiRadioEnabledAtFailure = radioEnabled,
