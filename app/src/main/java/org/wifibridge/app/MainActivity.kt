@@ -165,6 +165,7 @@ class MainActivity : Activity() {
         activeSessionCredentials = null
         renderedQrCredentials = null
         if (::qrImage.isInitialized) qrImage.setImageDrawable(null)
+        if (::hotspotInfo.isInitialized) hotspotInfo.text = ""
         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         monitor.stop()
         super.onStop()
@@ -261,7 +262,7 @@ class MainActivity : Activity() {
                 try {
                     qrImage.setImageBitmap(WifiQrBitmap.create(details.ssid, details.passphrase))
                     renderedQrCredentials = details
-                } catch (_: RuntimeException) {
+                } catch (_: Exception) {
                     qrVisible = false
                     qrImage.setImageDrawable(null)
                     renderedQrCredentials = null
