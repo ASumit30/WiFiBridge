@@ -52,6 +52,7 @@ class WifiUpstreamMonitor(context: Context, private val onChanged: () -> Unit = 
     fun snapshot(): NetworkObservation {
         val all = manager.allNetworks.mapNotNull { manager.getNetworkCapabilities(it) }
         val wifi = all.filter { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) }
+        val defaultCaps = manager.activeNetwork?.let { manager.getNetworkCapabilities(it) }
         return NetworkObservation(
             wifiNetworkVisible = wifi.isNotEmpty(),
             validatedWifiVisible = wifi.any {
@@ -59,7 +60,11 @@ class WifiUpstreamMonitor(context: Context, private val onChanged: () -> Unit = 
                 it.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
             },
             vpnDetected = all.any { it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) },
-            cellularNetworkVisible = all.any { it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) }
+            cellularNetworkVisible = all.any { it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) },
+            defaultNetworkPresent = defaultCaps != null,
+            defaultNetworkWifi = defaultCaps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+            defaultNetworkValidated = defaultCaps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+            defaultNetworkCellular = defaultCaps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
         )
     }
 

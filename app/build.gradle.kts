@@ -6,8 +6,8 @@ android {
         applicationId = "org.wifibridge.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 200
-        versionName = "0.2.0-hotspot-lab"
+        versionCode = 220
+        versionName = "0.2.2-qr-pairing"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
@@ -20,4 +20,5 @@ dependencies {
     implementation(project(":core:model"))
     implementation(project(":core:transport"))
     implementation(project(":core:connectivity"))
+    implementation("com.google.zxing:core:3.5.4")
 }

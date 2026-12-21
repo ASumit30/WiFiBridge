@@ -8,12 +8,13 @@ import android.os.Looper
 import org.wifibridge.model.HotspotPhase
 import org.wifibridge.model.LocalHotspotReport
 import org.wifibridge.model.NetworkObservation
+import org.wifibridge.model.UpstreamDropReason
 
 /** On-screen only: these secrets are NEVER added to the exported report. */
 data class HotspotConnectionDetails(val ssid: String, val passphrase: String)
 
 /**
- * User-controlled, foreground-Activity-only LocalOnlyHotspot experiment.
+ * User-controlled LocalOnlyHotspot experiment, now owned by a foreground Service.
  *
  * This does NOT activate system Internet tethering or relay packets. All
  * callbacks are posted to the main thread. On stop, the reservation is closed.
@@ -41,19 +42,34 @@ class LocalHotspotExperiment(
     fun start() {
         if (runningOrStarting) return
         val before = observe()
+        val radioBefore = readWifiRadioEnabled()
         details = null
         if (before.vpnDetected) {
-            report = LocalHotspotReport(HotspotPhase.FAILED, before.validatedWifiVisible, reasonCode = "VPN_DETECTED")
+            report = LocalHotspotReport(HotspotPhase.FAILED, before.validatedWifiVisible, reasonCode = "VPN_DETECTED", wifiRadioEnabledBefore = radioBefore)
             onChanged()
             return
         }
         if (!before.validatedWifiVisible) {
-            report = LocalHotspotReport(HotspotPhase.FAILED, false, reasonCode = "NO_VALIDATED_WIFI_UPSTREAM")
+            report = LocalHotspotReport(HotspotPhase.FAILED, false, reasonCode = "NO_VALIDATED_WIFI_UPSTREAM", wifiRadioEnabledBefore = radioBefore)
+            onChanged()
+            return
+        }
+        if (before.defaultNetworkCellular == true) {
+            report = LocalHotspotReport(
+                HotspotPhase.FAILED, before.validatedWifiVisible,
+                reasonCode = "CELLULAR_DEFAULT_ROUTE_REJECTED",
+                wifiRadioEnabledBefore = radioBefore,
+                defaultValidatedBefore = before.defaultNetworkValidated
+            )
             onChanged()
             return
         }
         val attempt = ++epoch
-        report = LocalHotspotReport(HotspotPhase.STARTING, wifiValidatedBefore = true, reasonCode = "WAITING_FOR_ANDROID")
+        report = LocalHotspotReport(
+            HotspotPhase.STARTING, wifiValidatedBefore = true,
+            reasonCode = "WAITING_FOR_ANDROID", wifiRadioEnabledBefore = radioBefore,
+            defaultValidatedBefore = before.defaultNetworkValidated
+        )
         onChanged()
         try {
             wifi.startLocalOnlyHotspot(object : WifiManager.LocalOnlyHotspotCallback() {
@@ -69,6 +85,11 @@ class LocalHotspotExperiment(
                         phase = HotspotPhase.ACTIVE,
                         wifiValidatedAfterStart = network.validatedWifiVisible,
                         wifiStayedValidated = network.validatedWifiVisible,
+                        wifiRadioEnabledAtStart = readWifiRadioEnabled(),
+                        wifiNetworkVisibleAtStart = network.wifiNetworkVisible,
+                        defaultValidatedAtStart = network.defaultNetworkValidated,
+                        defaultCellularAtStart = network.defaultNetworkCellular,
+                        observedSamples = 1,
                         reasonCode = if (network.validatedWifiVisible) "HOTSPOT_STARTED_UPSTREAM_PRESENT"
                             else "HOTSPOT_STARTED_UPSTREAM_NOT_VALIDATED"
                     )
@@ -107,13 +128,36 @@ class LocalHotspotExperiment(
     fun refreshObservation() {
         if (report.phase != HotspotPhase.ACTIVE) return
         val network = observe()
+        val radioEnabled = readWifiRadioEnabled()
+        report = report.copy(observedSamples = report.observedSamples + 1)
         if (network.vpnDetected) {
+            report = report.copy(
+                wifiRadioEnabledAtFailure = radioEnabled,
+                wifiNetworkVisibleAtFailure = network.wifiNetworkVisible,
+                defaultValidatedAtFailure = network.defaultNetworkValidated,
+                defaultCellularAtFailure = network.defaultNetworkCellular
+            )
             stop("VPN_DETECTED_AUTO_STOP")
             return
         }
-        if (!network.validatedWifiVisible) {
-            report = report.copy(wifiStayedValidated = false)
-            stop("UPSTREAM_WIFI_LOST_AUTO_STOP")
+        if (!network.validatedWifiVisible ||
+            network.defaultNetworkCellular == true ||
+            network.defaultNetworkPresent == false ||
+            network.defaultNetworkValidated == false
+        ) {
+            // This deliberately does NOT keep the hotspot running and does
+            // NOT enable cellular fallback. We record the failing condition
+            // before closing the reservation so users can distinguish an
+            // Android radio transition from a router or validation failure.
+            val code = UpstreamDropReason.classify(radioEnabled, network)
+            report = report.copy(
+                wifiStayedValidated = false,
+                wifiRadioEnabledAtFailure = radioEnabled,
+                wifiNetworkVisibleAtFailure = network.wifiNetworkVisible,
+                defaultValidatedAtFailure = network.defaultNetworkValidated,
+                defaultCellularAtFailure = network.defaultNetworkCellular
+            )
+            stop(code)
             return
         }
         report = report.copy(
@@ -122,6 +166,15 @@ class LocalHotspotExperiment(
             reasonCode = "HOTSPOT_RUNNING_WIFI_VALIDATED"
         )
         onChanged()
+    }
+
+    /** We never ask Android to enable or disable Wi-Fi; read-only evidence. */
+    private fun readWifiRadioEnabled(): Boolean? = try {
+        wifi.isWifiEnabled
+    } catch (_: SecurityException) {
+        null
+    } catch (_: RuntimeException) {
+        null
     }
 
     /** Stop also invalidates a pending Android start callback. */
