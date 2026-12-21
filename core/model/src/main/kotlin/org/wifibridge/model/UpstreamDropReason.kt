@@ -11,6 +11,9 @@ object UpstreamDropReason {
         wifiRadioEnabled == false -> "WIFI_RADIO_DISABLED_DURING_HOTSPOT"
         !network.wifiNetworkVisible -> "UPSTREAM_WIFI_NETWORK_DISCONNECTED"
         !network.validatedWifiVisible -> "UPSTREAM_WIFI_PRESENT_BUT_UNVALIDATED"
+        network.defaultNetworkCellular == true -> "DEFAULT_ROUTE_SWITCHED_TO_CELLULAR"
+        network.defaultNetworkPresent == false -> "DEFAULT_ROUTE_MISSING"
+        network.defaultNetworkValidated == false -> "DEFAULT_ROUTE_UNVALIDATED"
         else -> "UPSTREAM_WIFI_VALIDATED"
     }
 }
