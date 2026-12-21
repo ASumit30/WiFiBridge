@@ -16,6 +16,8 @@ WiFiBridge aims to help compatible Android phones share their existing Wi-Fi Int
 - Phase 2 branch: opt-in LocalOnlyHotspot experiment, Android 13+ Nearby Wi-Fi permission, upstream preservation checks, lifecycle cleanup, and secret-free export. [Testing instructions](docs/PHASE2-HOTSPOT-TEST.md).
 - JVM tests, local Kotlin CLI smoke test and CI workflow.
 
+- Experimental offline Wi-Fi QR pairing to avoid retyping newly generated credentials on Windows 11; sensitive QR and password are hidden by default and cannot be screenshotted while revealed. See [QR pairing](docs/QR-PAIRING.md).
+
 ## Quick start (Android Studio)
 1. Open the **project root directory** in Android Studio.
 2. Use **JDK 17**, Android SDK Platform **35**, Gradle **8.9**, and Android Gradle Plugin **8.7.3**. Kotlin plugin **2.0.21**.
