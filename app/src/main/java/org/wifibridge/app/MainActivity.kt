@@ -13,6 +13,7 @@ import android.os.IBinder
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -48,6 +49,14 @@ class MainActivity : Activity() {
     private lateinit var qrImage: ImageView
     private lateinit var qrButton: Button
     private lateinit var passwordButton: Button
+    private lateinit var gatewayEdit: EditText
+    private lateinit var gatewayHint: TextView
+    private lateinit var proxyStatusText: TextView
+    private lateinit var proxyCredentialsText: TextView
+    private lateinit var proxyStartButton: Button
+    private lateinit var proxyStopButton: Button
+    private lateinit var proxyCredentialButton: Button
+    private var proxyCredentialsVisible = false
     private var qrVisible = false
     private var passwordVisible = false
     private var activeSessionCredentials: HotspotConnectionDetails? = null
@@ -69,12 +78,12 @@ class MainActivity : Activity() {
             setPadding(dp, dp, dp, dp)
         }
         root.addView(TextView(this).apply {
-            text = "WiFiBridge · Phase 2.1 Lab"
+            text = "WiFiBridge · Phase 3 Lab"
             textSize = 24f
             setPadding(0, 0, 0, 14)
         })
         root.addView(TextView(this).apply {
-            text = "Local hotspot only; no Internet forwarding. Press Home to test background continuity. Stop from the notification or return to this app."
+            text = "Experimental HTTPS CONNECT relay. Start a hotspot, join Windows 11, then start an authenticated Wi-Fi-only proxy. Only proxy-aware HTTPS works. Switch off mobile data for testing."
             textSize = 15f
         })
         root.addView(Button(this).apply {
@@ -127,6 +136,63 @@ class MainActivity : Activity() {
             text = "Windows 11: open Camera, choose barcode mode, scan the QR code on this phone, then confirm the Wi-Fi connection. QR and password are temporary secrets. Screenshot capture is disabled while either is visible."
             textSize = 12f
         })
+        root.addView(TextView(this).apply {
+            text = "PHASE 3 — INTERNET PROXY (HTTPS ONLY)"
+            textSize = 19f
+        })
+        root.addView(TextView(this).apply {
+            text = "After Windows joins the hotspot, run ipconfig on Windows. Enter the hotspot network's Default Gateway IPv4 address below. This prevents the proxy listening on your main Wi-Fi/LAN."
+            textSize = 13f
+        })
+        gatewayHint = TextView(this).apply {
+            textSize = 12f
+            text = "Eligible local IPs: Hotspot must be active first."
+        }
+        root.addView(gatewayHint)
+        gatewayEdit = EditText(this).apply {
+            hint = "Hotspot Default Gateway IPv4"
+            inputType = android.text.InputType.TYPE_CLASS_PHONE
+            setSingleLine(true)
+        }
+        root.addView(gatewayEdit)
+        proxyStartButton = Button(this).apply {
+            text = "Start HTTPS Internet Proxy"
+            setOnClickListener {
+                val address = gatewayEdit.text.toString().trim()
+                val result = sessionService?.startInternetProxy(address) ?: "SERVICE_UNAVAILABLE"
+                permissionNote = if (result == "PROXY_LISTENING_WIFI_ONLY") "" else "Proxy setup: " + result
+                renderReport()
+            }
+        }
+        root.addView(proxyStartButton)
+        proxyStopButton = Button(this).apply {
+            text = "Stop Internet Proxy"
+            setOnClickListener {
+                sessionService?.stopInternetProxy()
+                proxyCredentialsVisible = false
+                renderReport()
+            }
+        }
+        root.addView(proxyStopButton)
+        proxyCredentialButton = Button(this).apply {
+            text = "Reveal Proxy Sign-In (private)"
+            setOnClickListener {
+                proxyCredentialsVisible = !proxyCredentialsVisible
+                renderReport()
+            }
+        }
+        root.addView(proxyCredentialButton)
+        proxyCredentialsText = TextView(this).apply {
+            textSize = 15f
+            setTextIsSelectable(true)
+        }
+        root.addView(proxyCredentialsText)
+        proxyStatusText = TextView(this).apply { textSize = 13f }
+        root.addView(proxyStatusText)
+        root.addView(TextView(this).apply {
+            text = "Windows 11: Settings → Network & internet → Proxy → Manual proxy → On. Address = hotspot Default Gateway; Port = 18888. Edge/Chrome may prompt for the proxy username and password. This does NOT change the Windows 'No internet' indicator, support games/UDP, or share all applications. Turn Windows proxy OFF when finished."
+            textSize = 13f
+        })
         root.addView(Button(this).apply {
             text = "Share redacted report"
             setOnClickListener { shareReport() }
@@ -162,6 +228,8 @@ class MainActivity : Activity() {
         // Only temporary credentials leave the UI; the service keeps the hotspot.
         qrVisible = false
         passwordVisible = false
+        proxyCredentialsVisible = false
+        if (::proxyCredentialsText.isInitialized) proxyCredentialsText.text = ""
         activeSessionCredentials = null
         renderedQrCredentials = null
         if (::qrImage.isInitialized) qrImage.setImageDrawable(null)
@@ -275,7 +343,28 @@ class MainActivity : Activity() {
             qrImage.setImageDrawable(null)
             renderedQrCredentials = null
         }
-        if (qrVisible || passwordVisible) {
+        // Proxy sign-in is separate from the transient Wi-Fi hotspot password.
+        val service = sessionService
+        val proxyLive = service?.proxyRunning == true
+        proxyStartButton.isEnabled = running && details != null && !proxyLive
+        proxyStopButton.isEnabled = proxyLive
+        proxyCredentialButton.visibility = if (proxyLive) View.VISIBLE else View.GONE
+        proxyCredentialButton.text = if (proxyCredentialsVisible) "Hide Proxy Sign-In" else "Reveal Proxy Sign-In (private)"
+        proxyStatusText.text = "Proxy: " + (service?.proxyStatus ?: "NOT_RUNNING") +
+            if (proxyLive) "\nListening: " + (service?.proxyListeningIp ?: "?") + ":18888" else ""
+        // These are candidate AP-side private IPs, not for export/logging.
+        val addresses = if (running && details != null) service?.availableLocalIpAddresses().orEmpty() else emptyList()
+        gatewayHint.text = if (addresses.isEmpty()) "Eligible local gateway IPs: none detected (fail closed)"
+            else "Eligible local IPs (match the Gateway shown by Windows): " + addresses.joinToString(", ")
+        if (addresses.size == 1 && gatewayEdit.text.isBlank()) gatewayEdit.setText(addresses[0])
+        val creds = service?.proxyCredentials
+        if (!proxyLive || creds == null) proxyCredentialsVisible = false
+        proxyCredentialsText.visibility = if (proxyCredentialsVisible && creds != null) View.VISIBLE else View.GONE
+        proxyCredentialsText.text = if (proxyCredentialsVisible && creds != null)
+            "Proxy username: " + creds.username + "\nProxy password: " + creds.password +
+                "\n(Do not share. Temporary, regenerated with each proxy start.)"
+        else ""
+        if (qrVisible || passwordVisible || proxyCredentialsVisible) {
             window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -285,8 +374,8 @@ class MainActivity : Activity() {
     private fun shareReport() {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "WiFiBridge Phase 2.1 redacted diagnostic")
-            putExtra(Intent.EXTRA_TEXT, report)
+            putExtra(Intent.EXTRA_SUBJECT, "WiFiBridge Phase 3 redacted diagnostic")
+            putExtra(Intent.EXTRA_TEXT, report + "\nProxy state: " + (sessionService?.proxyStatus ?: "NOT_RUNNING") + "\nNo proxy credentials, client IPs, destinations or session gateway included.")
         }
         startActivity(Intent.createChooser(intent, "Share report only if you choose"))
     }
