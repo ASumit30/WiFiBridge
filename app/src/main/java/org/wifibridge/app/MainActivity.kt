@@ -22,6 +22,7 @@ import android.widget.TextView
 import org.wifibridge.connectivity.AndroidCapabilityReader
 import org.wifibridge.connectivity.HotspotConnectionDetails
 import org.wifibridge.connectivity.WifiUpstreamMonitor
+import org.wifibridge.model.HotspotPhase
 import org.wifibridge.model.PrivacyReport
 import org.wifibridge.model.SharingModePlanner
 
@@ -516,10 +517,58 @@ class MainActivity : Activity() {
                 hotspot.redactedText()
         }
         status.text = report
-        val running = sessionService?.isRunning == true
-        startButton.isEnabled = !running
+        val service = sessionService
+        val running = service?.isRunning == true
+        val hotspotActive = running && hotspot.phase == HotspotPhase.ACTIVE
+        val proxyLive = service?.proxyRunning == true
+        val activeNetwork = try { monitor.snapshot() } catch (_: RuntimeException) { null }
+        val wifiReady = activeNetwork?.validatedWifiVisible == true &&
+            activeNetwork.vpnDetected == false && activeNetwork.defaultNetworkCellular != true
+
+        upstreamState.text = if (wifiReady) "Verified" else "Not ready"
+        upstreamState.setTextColor(if (wifiReady) BridgeUi.MINT else BridgeUi.WARNING)
+        hotspotState.text = when {
+            hotspotActive -> "Broadcasting"
+            running -> "Starting…"
+            else -> "Off"
+        }
+        hotspotState.setTextColor(if (hotspotActive) BridgeUi.MINT else BridgeUi.MUTED)
+        relayState.text = if (proxyLive) "Active" else "Off"
+        relayState.setTextColor(if (proxyLive) BridgeUi.MINT else BridgeUi.MUTED)
+        sourceState.text = when {
+            wifiReady -> "● Upstream Wi-Fi validated"
+            activeNetwork?.vpnDetected == true -> "VPN detected — sharing blocked"
+            activeNetwork?.validatedWifiVisible == true -> "Wi-Fi visible; check default route"
+            else -> "Wi-Fi internet not validated"
+        }
+        sourceState.setTextColor(if (wifiReady) BridgeUi.MINT else BridgeUi.WARNING)
+
+        heroState.text = when {
+            proxyLive -> "● HTTPS proxy active"
+            hotspotActive -> "● Local hotspot broadcasting"
+            running -> "● Preparing local hotspot"
+            wifiReady -> "● Wi-Fi source ready"
+            else -> "● Connect to Wi-Fi to begin"
+        }
+        heroSubtext.text = when {
+            proxyLive -> "Browser HTTPS forwarding is experimental; not native tethering."
+            hotspotActive -> "Pair Windows, then configure the HTTPS proxy."
+            wifiReady -> "Your router connection is ready for a local-link test."
+            else -> "No cellular fallback. A validated Wi-Fi source is required."
+        }
+        signalPath.localActive = hotspotActive
+        signalPath.proxyActive = proxyLive
+        localInfo.text = when {
+            hotspotActive -> "Local network ready. Connect Windows 11 using QR or password."
+            running -> "Asking Android to start the temporary hotspot…"
+            else -> "Start a local hotspot, then connect Windows 11."
+        }
+        relayInfo.text = if (proxyLive)
+            "Proxy listener active. Configure Windows manual proxy to route HTTPS traffic."
+        else "Experimental HTTPS CONNECT relay. Start a hotspot and join Windows first."
+        startButton.isEnabled = !running && wifiReady
         stopButton.isEnabled = running
-        val details = sessionService?.details
+        val details = service?.details
         if (details != activeSessionCredentials) {
             activeSessionCredentials = details
             renderedQrCredentials = null
@@ -529,12 +578,12 @@ class MainActivity : Activity() {
         }
         hotspotInfo.visibility = if (details != null) View.VISIBLE else View.GONE
         hotspotInfo.text = if (details == null) "" else
-            "LOCAL HOTSPOT ONLY (no Internet)\nName: ${details.ssid}" +
-            if (passwordVisible) "\nPassword: ${details.passphrase}" else ""
+            "NETWORK  /  " + details.ssid +
+            if (passwordVisible) "\nPASSWORD  /  " + details.passphrase else ""
         qrButton.visibility = if (details != null) View.VISIBLE else View.GONE
         passwordButton.visibility = if (details != null) View.VISIBLE else View.GONE
-        qrButton.text = if (qrVisible) "Hide pairing QR code" else "Show pairing QR code"
-        passwordButton.text = if (passwordVisible) "Hide password" else "Show password (manual fallback)"
+        qrButton.text = if (qrVisible) "Hide Wi-Fi QR code" else "Show Wi-Fi QR code"
+        passwordButton.text = if (passwordVisible) "Hide Wi-Fi password" else "Show Wi-Fi password"
         if (details != null && qrVisible) {
             // A QR encodes the current session's SSID and password. Do not
             // write it to files, Android clipboard, diagnostics or logs.
@@ -551,22 +600,20 @@ class MainActivity : Activity() {
                 }
             }
         }
-        qrImage.visibility = if (details != null && qrVisible) View.VISIBLE else View.GONE
+        qrContainer.visibility = if (details != null && qrVisible) View.VISIBLE else View.GONE
         if (!qrVisible) {
             qrImage.setImageDrawable(null)
             renderedQrCredentials = null
         }
         // Proxy sign-in is separate from the transient Wi-Fi hotspot password.
-        val service = sessionService
-        val proxyLive = service?.proxyRunning == true
-        proxyStartButton.isEnabled = running && details != null && !proxyLive
+        proxyStartButton.isEnabled = hotspotActive && details != null && !proxyLive && wifiReady
         proxyStopButton.isEnabled = proxyLive
         proxyCredentialButton.visibility = if (proxyLive) View.VISIBLE else View.GONE
         proxyCredentialButton.text = if (proxyCredentialsVisible) "Hide Proxy Sign-In" else "Reveal Proxy Sign-In (private)"
         proxyStatusText.text = "Proxy: " + (service?.proxyStatus ?: "NOT_RUNNING") +
             if (proxyLive) "\nListening: " + (service?.proxyListeningIp ?: "?") + ":18888" else ""
         // These are candidate AP-side private IPs, not for export/logging.
-        val addresses = if (running && details != null) service?.availableLocalIpAddresses().orEmpty() else emptyList()
+        val addresses = if (hotspotActive && details != null) service?.availableLocalIpAddresses().orEmpty() else emptyList()
         gatewayHint.text = if (addresses.isEmpty()) "Eligible local gateway IPs: none detected (fail closed)"
             else "Eligible local IPs (match the Gateway shown by Windows): " + addresses.joinToString(", ")
         if (addresses.size == 1 && gatewayEdit.text.isBlank()) gatewayEdit.setText(addresses[0])
