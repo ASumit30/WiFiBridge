@@ -6,8 +6,8 @@ android {
         applicationId = "org.wifibridge.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 300
-        versionName = "0.3.0-https-proxy-lab"
+        versionCode = 310
+        versionName = "0.3.1-dashboard-beta"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
