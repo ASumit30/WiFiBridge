@@ -4,6 +4,17 @@
 
 WiFiBridge aims to help compatible Android phones share their existing Wi-Fi Internet connection with a laptop, without root and without a laptop companion app. Android OEM/firmware restrictions mean universal support cannot be guaranteed.
 
+## v0.3.1 — redesigned Android interface
+- Native, graphite-dark dashboard with rounded surfaces and a live router → phone → Windows path illustration.
+- Real-time upstream Wi-Fi, hotspot and HTTPS proxy states (no fabricated Internet status).
+- A guided four-step flow for connecting Windows 11, QR pairing, and configuring the authenticated HTTPS proxy.
+- Credentials hidden by default; screenshot protection when showing QR, Wi-Fi password or proxy login.
+- Diagnostics collapsed until needed; explicit, redacted manual sharing remains available.
+- Branded adaptive Android launcher icon, no third-party UI tracking or remote images.
+- This is a **UI beta**. The Phase 3 HTTPS proxy still needs real-device browser verification.
+
+See [the dashboard design notes](docs/UI-DESIGN.md).
+
 ## What's implemented
 - Multi-module Android Studio Kotlin project (Android 10+, min API 29).
 - Device/OS capability evidence including STA/AP concurrency (where exposed) and Wi-Fi Direct feature.
