@@ -16,6 +16,7 @@
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <application
         android:label="WiFiBridge"
+        android:icon="@mipmap/wb_launcher"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
