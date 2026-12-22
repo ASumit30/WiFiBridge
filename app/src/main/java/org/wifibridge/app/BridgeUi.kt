@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
+import android.graphics.drawable.StateListDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -81,32 +82,31 @@ internal object BridgeUi {
             isAllCaps = false
             textSize = 14f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            val onColor = when {
+                primary -> BACKGROUND
+                danger -> 0xFFFFC6BD.toInt()
+                else -> TEXT
+            }
             setTextColor(
-                when {
-                    primary -> BACKGROUND
-                    danger -> 0xFFFFC6BD.toInt()
-                    else -> TEXT
-                }
+                ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_enabled), intArrayOf()),
+                    intArrayOf(onColor, MUTED)
+                )
             )
-            background = RippleDrawable(
-                ColorStateList.valueOf(0x2FFFFFFF),
-                background(
-                    ctx,
-                    when {
-                        primary -> MINT
-                        danger -> 0xFF40252C.toInt()
-                        else -> SURFACE_HIGH
-                    },
-                    15,
-                    if (primary) null else BORDER
-                ),
-                null
-            )
+            val onFill = when {
+                primary -> MINT
+                danger -> 0xFF40252C.toInt()
+                else -> SURFACE_HIGH
+            }
+            val shape = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_enabled),
+                    background(ctx, onFill, 15, if (primary) null else BORDER))
+                addState(intArrayOf(), background(ctx, 0xFF1B2935.toInt(), 15, BORDER))
+            }
+            background = RippleDrawable(ColorStateList.valueOf(0x2FFFFFFF), shape, null)
             minHeight = dp(ctx, 52)
             minimumHeight = dp(ctx, 52)
             setPadding(dp(ctx, 14), 0, dp(ctx, 14), 0)
-            // Disabled controls remain visible while prerequisites are missing.
-            alpha = 1f
         }
 
     fun chip(ctx: Context, value: String, tone: Int = MINT): TextView =
