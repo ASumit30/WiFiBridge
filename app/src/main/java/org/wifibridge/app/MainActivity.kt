@@ -216,6 +216,7 @@ class MainActivity : Activity() {
         }
         link.addView(hotspotInfo)
         qrButton = ui.button(this, "Show Wi-Fi QR code").apply {
+            visibility = View.GONE
             setOnClickListener {
                 qrVisible = !qrVisible
                 if (qrVisible) passwordVisible = false
@@ -247,6 +248,7 @@ class MainActivity : Activity() {
         link.addView(qrContainer)
 
         passwordButton = ui.button(this, "Show Wi-Fi password").apply {
+            visibility = View.GONE
             setOnClickListener {
                 passwordVisible = !passwordVisible
                 if (passwordVisible) qrVisible = false
@@ -313,6 +315,7 @@ class MainActivity : Activity() {
         proxy.addView(ui.spacer(this, 12))
         proxy.addView(proxyStatusText)
         proxyCredentialButton = ui.button(this, "Reveal private proxy sign-in").apply {
+            visibility = View.GONE
             setOnClickListener {
                 proxyCredentialsVisible = !proxyCredentialsVisible
                 renderReport()
@@ -321,6 +324,7 @@ class MainActivity : Activity() {
         proxy.addView(ui.spacer(this, 10))
         proxy.addView(proxyCredentialButton, LinearLayout.LayoutParams(-1, ui.dp(this, 50)))
         proxyCredentialsText = ui.text(this, "", 14f, ui.TEXT).apply {
+            visibility = View.GONE
             setTextIsSelectable(true)
             background = ui.background(this@MainActivity, ui.SURFACE_HIGH, 14)
             setPadding(ui.dp(this@MainActivity, 13), ui.dp(this@MainActivity, 12),
