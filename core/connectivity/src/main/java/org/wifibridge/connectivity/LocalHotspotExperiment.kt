@@ -2,7 +2,6 @@ package org.wifibridge.connectivity
 
 import android.content.Context
 import android.net.wifi.WifiManager
-import android.net.wifi.SoftApConfiguration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -44,10 +43,10 @@ class LocalHotspotExperiment(
 
     fun start(custom: HotspotIdentity? = null) {
         if (runningOrStarting) return
-        if (custom != null && (Build.VERSION.SDK_INT < 36 || !custom.isValid())) {
+        if (custom != null && (!LocalHotspotCustomization.isSupported() || !custom.isValid())) {
             report = LocalHotspotReport(
-                HotspotPhase.FAILED, reasonCode = if (Build.VERSION.SDK_INT < 36)
-                    "CUSTOM_HOTSPOT_REQUIRES_ANDROID_16" else "INVALID_CUSTOM_HOTSPOT_IDENTITY"
+                HotspotPhase.FAILED, reasonCode = if (!LocalHotspotCustomization.isSupported())
+                    "PUBLIC_CUSTOM_HOTSPOT_API_UNAVAILABLE" else "INVALID_CUSTOM_HOTSPOT_IDENTITY"
             )
             onChanged()
             return
@@ -128,16 +127,15 @@ class LocalHotspotExperiment(
                 }
             }
             if (custom != null && Build.VERSION.SDK_INT >= 36) {
-                val config = SoftApConfiguration.Builder()
-                    .setSsid(custom.ssid)
-                    .setPassphrase(custom.passphrase, SoftApConfiguration.SECURITY_TYPE_WPA2_PSK)
-                    .build()
+                val config = LocalHotspotCustomization.build(custom)
                 wifi.startLocalOnlyHotspotWithConfiguration(config, appContext.mainExecutor, callback)
             } else {
                 wifi.startLocalOnlyHotspot(callback, main)
             }
         } catch (_: IllegalArgumentException) {
             fail(attempt, "CUSTOM_HOTSPOT_CONFIG_REJECTED")
+        } catch (_: ReflectiveOperationException) {
+            fail(attempt, "CUSTOM_HOTSPOT_PUBLIC_API_CALL_FAILED")
         } catch (_: SecurityException) {
             fail(attempt, "PERMISSION_OR_SYSTEM_RESTRICTION")
         } catch (_: UnsupportedOperationException) {
