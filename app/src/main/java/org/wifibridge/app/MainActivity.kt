@@ -15,6 +15,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
+import android.provider.Settings
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -22,6 +23,7 @@ import android.widget.TextView
 import org.wifibridge.connectivity.AndroidCapabilityReader
 import org.wifibridge.connectivity.HotspotConnectionDetails
 import org.wifibridge.connectivity.WifiUpstreamMonitor
+import org.wifibridge.model.HotspotIdentity
 import org.wifibridge.model.HotspotPhase
 import org.wifibridge.model.PrivacyReport
 import org.wifibridge.model.SharingModePlanner
@@ -46,6 +48,10 @@ class MainActivity : Activity() {
             renderReport()
         }
     }
+    private lateinit var identityStore: NetworkIdentityStore
+    private lateinit var customName: EditText
+    private lateinit var customPassword: EditText
+    private lateinit var identityStatus: TextView
     private lateinit var status: TextView
     private lateinit var heroState: TextView
     private lateinit var heroSubtext: TextView
@@ -84,10 +90,14 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         capabilityReader = AndroidCapabilityReader(applicationContext)
+        identityStore = NetworkIdentityStore(applicationContext)
         monitor = WifiUpstreamMonitor(applicationContext) {
             runOnUiThread { if (::status.isInitialized) renderReport() }
         }
         createDashboard()
+        if (Build.VERSION.SDK_INT >= HotspotIdentity.MIN_PUBLIC_API) {
+            identityStore.load()?.let { customName.setText(it.ssid) }
+        }
 
     }
 
@@ -264,6 +274,109 @@ class MainActivity : Activity() {
             12f, ui.MUTED
         ))
         root.addView(link)
+
+        root.addView(ui.spacer(this, 14))
+        val identityCard = ui.card(this)
+        identityCard.addView(ui.sectionTitle(this, "✦", "Network name & password"))
+        identityCard.addView(ui.spacer(this, 12))
+        val supported = Build.VERSION.SDK_INT >= HotspotIdentity.MIN_PUBLIC_API
+        identityStatus = ui.text(this,
+            if (supported) "Choose fixed details for the next hotspot session (Android 16+)."
+            else "This Android version cannot apply custom local-hotspot credentials. QR pairing remains available.",
+            13f, if (supported) ui.MINT else ui.WARNING
+        )
+        identityCard.addView(identityStatus)
+        identityCard.addView(ui.spacer(this, 12))
+        identityCard.addView(ui.label(this, "CUSTOM NETWORK NAME (SSID)"))
+        customName = EditText(this).apply {
+            hint = "My-WiFiBridge"
+            setSingleLine(true)
+            setTextColor(ui.TEXT)
+            setHintTextColor(ui.MUTED)
+            textSize = 14f
+            isEnabled = supported
+            background = ui.background(this@MainActivity, ui.SURFACE_HIGH, 14, ui.BORDER)
+            setPadding(ui.dp(this@MainActivity, 14), 0, ui.dp(this@MainActivity, 14), 0)
+        }
+        identityCard.addView(ui.spacer(this, 7))
+        identityCard.addView(customName, LinearLayout.LayoutParams(-1, ui.dp(this, 52)))
+        identityCard.addView(ui.spacer(this, 12))
+        identityCard.addView(ui.label(this, "CUSTOM WI-FI PASSWORD"))
+        customPassword = EditText(this).apply {
+            hint = if (supported) "8–63 ASCII characters" else "Unsupported in this app on Android 14"
+            setSingleLine(true)
+            setTextColor(ui.TEXT)
+            setHintTextColor(ui.MUTED)
+            textSize = 14f
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            isEnabled = supported
+            background = ui.background(this@MainActivity, ui.SURFACE_HIGH, 14, ui.BORDER)
+            setPadding(ui.dp(this@MainActivity, 14), 0, ui.dp(this@MainActivity, 14), 0)
+        }
+        identityCard.addView(ui.spacer(this, 7))
+        identityCard.addView(customPassword, LinearLayout.LayoutParams(-1, ui.dp(this, 52)))
+        identityCard.addView(ui.spacer(this, 12))
+        identityCard.addView(ui.button(this, "Save & use fixed network identity", primary = true).apply {
+            isEnabled = supported
+            setOnClickListener {
+                val identity = HotspotIdentity(
+                    customName.text.toString().trim(),
+                    customPassword.text.toString()
+                )
+                val saved = identity.isValid() && identityStore.save(identity)
+                identityStatus.text = if (saved)
+                    "Fixed identity saved securely. Stop and restart the hotspot to apply it."
+                else "Invalid name/password or secure storage unavailable. Use 1–32 SSID bytes and an 8–63 character ASCII password."
+                if (saved) customPassword.text.clear()
+            }
+        }, LinearLayout.LayoutParams(-1, ui.dp(this, 52)))
+        identityCard.addView(ui.spacer(this, 9))
+        identityCard.addView(ui.button(this, "Use Android-generated credentials").apply {
+            isEnabled = supported
+            setOnClickListener {
+                identityStore.setSelected(false)
+                identityStatus.text = "Android-generated identity selected for the next hotspot session."
+            }
+        }, LinearLayout.LayoutParams(-1, ui.dp(this, 52)))
+        if (supported) {
+            identityCard.addView(ui.spacer(this, 9))
+            identityCard.addView(ui.button(this, "Use previously saved identity").apply {
+                setOnClickListener {
+                    val saved = identityStore.load()
+                    if (saved != null) {
+                        identityStore.setSelected(true)
+                        identityStatus.text = "Saved fixed identity selected. Restart the hotspot to apply it."
+                    } else identityStatus.text = "No valid saved identity is available."
+                }
+            }, LinearLayout.LayoutParams(-1, ui.dp(this, 52)))
+            identityCard.addView(ui.spacer(this, 9))
+            identityCard.addView(ui.button(this, "Erase saved Wi-Fi identity", danger = true).apply {
+                setOnClickListener {
+                    identityStore.clear()
+                    customName.text.clear()
+                    customPassword.text.clear()
+                    identityStatus.text = "Saved identity erased. Android-generated credentials will be used."
+                }
+            }, LinearLayout.LayoutParams(-1, ui.dp(this, 52)))
+        } else {
+            identityCard.addView(ui.spacer(this, 9))
+            identityCard.addView(ui.button(this, "Open system hotspot settings").apply {
+                setOnClickListener {
+                    try {
+                        startActivity(Intent("android.settings.TETHER_SETTINGS"))
+                    } catch (_: Exception) {
+                        startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                    }
+                }
+            }, LinearLayout.LayoutParams(-1, ui.dp(this, 52)))
+            identityCard.addView(ui.spacer(this, 9))
+            identityCard.addView(ui.text(this,
+                "The system hotspot may let you choose a permanent name/password, but it is a different sharing mode. On some phones enabling it disconnects the upstream Wi-Fi. WiFiBridge cannot silently modify it.",
+                12f, ui.MUTED
+            ))
+        }
+        root.addView(identityCard)
 
         root.addView(ui.spacer(this, 14))
         val proxy = ui.card(this)
@@ -453,6 +566,7 @@ class MainActivity : Activity() {
         if (::qrImage.isInitialized) qrImage.setImageDrawable(null)
         if (::hotspotInfo.isInitialized) hotspotInfo.text = ""
         window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (::customPassword.isInitialized) customPassword.text.clear()
         monitor.stop()
         super.onStop()
     }
@@ -485,10 +599,16 @@ class MainActivity : Activity() {
     private fun beginHotspotTest() {
         try {
             permissionNote = ""
-            startForegroundService(
-                Intent(this, HotspotSessionService::class.java)
-                    .setAction(HotspotSessionService.ACTION_START)
-            )
+            val startIntent = Intent(this, HotspotSessionService::class.java)
+                .setAction(HotspotSessionService.ACTION_START)
+            if (Build.VERSION.SDK_INT >= HotspotIdentity.MIN_PUBLIC_API && identityStore.isSelected()) {
+                identityStore.load()?.let { saved ->
+                    startIntent.putExtra(HotspotSessionService.EXTRA_CUSTOM_IDENTITY, true)
+                    startIntent.putExtra(HotspotSessionService.EXTRA_SSID, saved.ssid)
+                    startIntent.putExtra(HotspotSessionService.EXTRA_PASSPHRASE, saved.passphrase)
+                }
+            }
+            startForegroundService(startIntent)
             renderReport()
         } catch (_: RuntimeException) {
             permissionNote = "Android blocked the foreground service. Check permissions."
