@@ -49,8 +49,12 @@ class WifiConnectProxyServer(
     private val initialUpstream: Network = upstreamMonitor.requireValidatedWifi()
 
     /** Aggregate-only counters: no sites, client IPs, or payloads retained. */
+    private val acceptedClients = AtomicInteger(0)
+    private val authChallenges = AtomicInteger(0)
     private val tunnels = AtomicInteger(0)
     private val transferred = AtomicLong(0)
+    val clientConnections: Int get() = acceptedClients.get()
+    val rejectedAuthAttempts: Int get() = authChallenges.get()
     val establishedTunnels: Int get() = tunnels.get()
     val relayedBytes: Long get() = transferred.get()
 
@@ -102,6 +106,7 @@ class WifiConnectProxyServer(
                     safeClose(client)
                     continue
                 }
+                acceptedClients.incrementAndGet()
                 sockets.add(client)
                 try {
                     pool.execute {
@@ -135,6 +140,8 @@ class WifiConnectProxyServer(
                 is ConnectParseResult.Accepted -> parsed.request
             }
             if (!ProxyAuthentication.isValid(req.proxyAuthorization, credentials)) {
+                authChallenges.incrementAndGet()
+                onStateChanged()
                 respond(client, 407)
                 return
             }
@@ -144,7 +151,8 @@ class WifiConnectProxyServer(
             }
             // The lease is Wi-Fi only. Other Android networks never supply DNS/sockets.
             val network = requireSameWifi()
-            val resolved = network.getAllByName(req.host)
+            val resolved = try { network.getAllByName(req.host) }
+            catch (_: IOException) { respond(client, 502); return }
             val publicAddresses = resolved.filter { PublicDestinationPolicy.isPublic(it) }
             if (publicAddresses.isEmpty()) {
                 respond(client, 403)
