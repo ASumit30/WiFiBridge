@@ -4,6 +4,14 @@
 
 WiFiBridge aims to help compatible Android phones share their existing Wi-Fi Internet connection with a laptop, without root and without a laptop companion app. Android OEM/firmware restrictions mean universal support cannot be guaranteed.
 
+## v0.3.3 — Wi-Fi transition stability and password-only route
+- Addresses a confirmed app-side reliability bug: earlier versions closed the local hotspot on the first missed Wi-Fi validation sample.
+- Holds only the **local connection** for up to 8 seconds during temporary validation loss; VPN/cellular routing hard failures stop immediately. HTTPS proxy egress fails closed **immediately** when the approved Wi-Fi route is unavailable.
+- Adds a prominent **Open Android hotspot settings** route for native system tethering, the only practical password-only Windows connection **if the OEM supports Wi-Fi sharing while connected**.
+- Does **not** silently enable system tethering, configure Windows, or provide native Internet over LocalOnlyHotspot.
+- Unit tests verify transient Wi-Fi loss/recovery and sustained upstream failure. Physical Redmi reliability and HTTPS tests remain pending.
+- See [Wi-Fi stability and native tethering guidance](docs/PHASE3-3-UPSTREAM-STABILITY.md).
+
 ## v0.3.2 — Internet relay verification and identity compatibility
 - Windows **Connected, no internet** is not proof of proxy failure. A local-only hotspot does not perform NAT. Set the Windows manual HTTP proxy to the hotspot gateway on port **18888**, then authenticate and open an HTTPS site.
 - Adds live, in-memory aggregate counts for client connections, authentication challenges, authenticated CONNECT tunnels and transferred bytes. **This does not yet constitute a successful physical relay test.**
@@ -39,7 +47,7 @@ See [the dashboard design notes](docs/UI-DESIGN.md).
 
 ## Quick start (Android Studio)
 1. Open the **project root directory** in Android Studio.
-2. Use **JDK 17**, Android SDK Platform **35**, Gradle **8.9**, and Android Gradle Plugin **8.7.3**. Kotlin plugin **2.0.21**.
+2. Use **JDK 17**, Android SDK Platform **36**, Gradle **8.9**, and Android Gradle Plugin **8.7.3**. Kotlin plugin **2.0.21**.
 3. If Android Studio asks for a Gradle distribution, select/use **Gradle 8.9**. This archive deliberately doesn't contain an unverified Gradle wrapper JAR.
 4. Sync Gradle. Run `:core:model:test`, `:core:transport:test`, then `:app:assembleDebug`.
 5. APK should appear at `app/build/outputs/apk/debug/app-debug.apk` **after a successful build**.
