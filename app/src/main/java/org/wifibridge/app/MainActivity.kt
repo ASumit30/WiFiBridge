@@ -469,7 +469,7 @@ class MainActivity : Activity() {
         windows.addView(ui.spacer(this, 12))
         windows.addView(ui.text(
             this,
-            "Use Edge or Chrome to test https://example.com. Enter the separate proxy username and password if prompted. Turn Windows proxy OFF when finished.",
+            "IMPORTANT: Windows 'Connected, no internet' does not prove the proxy failed. Enable the manual proxy, open https://example.com in Edge or Chrome and authenticate when prompted. Check 'Authenticated HTTPS tunnels' above. For precise testing in Windows Terminal: curl.exe -I --proxy http://GATEWAY:18888 --proxy-user wfb https://example.com (replace GATEWAY; curl prompts for your private password). Turn Windows proxy OFF when finished.",
             12f, ui.MUTED
         ))
         root.addView(windows)
@@ -734,8 +734,15 @@ class MainActivity : Activity() {
         proxyStopButton.isEnabled = proxyLive
         proxyCredentialButton.visibility = if (proxyLive) View.VISIBLE else View.GONE
         proxyCredentialButton.text = if (proxyCredentialsVisible) "Hide Proxy Sign-In" else "Reveal Proxy Sign-In (private)"
+        val tunnels = service?.proxyAcceptedTunnels ?: 0
+        val bytes = service?.proxyBytesRelayed ?: 0L
         proxyStatusText.text = "Proxy: " + (service?.proxyStatus ?: "NOT_RUNNING") +
-            if (proxyLive) "\nListening: " + (service?.proxyListeningIp ?: "?") + ":18888" else ""
+            if (proxyLive) "\nListening: " + (service?.proxyListeningIp ?: "?") + ":18888" +
+                "\nAuthenticated HTTPS tunnels: " + tunnels +
+                "\nTCP payload relayed: " + bytes + " bytes" +
+                if (tunnels == 0) "\nNo Windows HTTPS connections detected. Enable the Windows manual proxy." else
+                    "\nProxy traffic detected. Confirm the HTTPS page actually loads in Windows."
+            else "\nWindows can show 'No internet' until proxy-aware browser access is configured."
         // These are candidate AP-side private IPs, not for export/logging.
         val addresses = if (hotspotActive && details != null) service?.availableLocalIpAddresses().orEmpty() else emptyList()
         gatewayHint.text = if (addresses.isEmpty()) "Eligible local gateway IPs: none detected (fail closed)"
