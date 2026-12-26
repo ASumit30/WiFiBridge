@@ -17,6 +17,8 @@ import java.util.Collections
 import java.util.concurrent.Executors
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Bounded, authenticated HTTP CONNECT server for public HTTPS TCP/443 only.
@@ -45,6 +47,12 @@ class WifiConnectProxyServer(
     private val capacity = Semaphore(MAX_CLIENTS)
     private val sockets = Collections.synchronizedSet(mutableSetOf<Socket>())
     private val initialUpstream: Network = upstreamMonitor.requireValidatedWifi()
+
+    /** Aggregate-only counters: no sites, client IPs, or payloads retained. */
+    private val tunnels = AtomicInteger(0)
+    private val transferred = AtomicLong(0)
+    val establishedTunnels: Int get() = tunnels.get()
+    val relayedBytes: Long get() = transferred.get()
 
     val isRunning: Boolean get() = live
     val listenAddress: String get() = localInterface.displayIp
@@ -163,6 +171,8 @@ class WifiConnectProxyServer(
             client.soTimeout = TUNNEL_READ_TIMEOUT_MS
             target.soTimeout = TUNNEL_READ_TIMEOUT_MS
             writeAscii(client, "HTTP/1.1 200 Connection Established\r\n\r\n")
+            tunnels.incrementAndGet()
+            onStateChanged()
             val up = Thread({
                 try {
                     pump(client, target)
@@ -206,6 +216,7 @@ class WifiConnectProxyServer(
                 requireSameWifi()
                 output.write(buffer, 0, bytes)
                 output.flush()
+                transferred.addAndGet(bytes.toLong())
             }
         }
     }
