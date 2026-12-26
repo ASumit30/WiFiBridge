@@ -55,6 +55,8 @@ class HotspotSessionService : Service() {
     val proxyListeningIp: String? get() = if (proxyRunning) internetProxy?.listenAddress else null
     val proxyStatus: String get() = proxyStatusCode
     val proxyPort: Int get() = WifiConnectProxyServer.PORT
+    val proxyAcceptedTunnels: Int get() = internetProxy?.establishedTunnels ?: 0
+    val proxyBytesRelayed: Long get() = internetProxy?.relayedBytes ?: 0
 
     /** Private interface IPs are shown only in the screen; never exported. */
     fun availableLocalIpAddresses(): List<String> {
