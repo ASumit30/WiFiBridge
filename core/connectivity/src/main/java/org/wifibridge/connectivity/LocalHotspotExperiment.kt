@@ -2,10 +2,12 @@ package org.wifibridge.connectivity
 
 import android.content.Context
 import android.net.wifi.WifiManager
+import android.net.wifi.SoftApConfiguration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import org.wifibridge.model.HotspotPhase
+import org.wifibridge.model.HotspotIdentity
 import org.wifibridge.model.LocalHotspotReport
 import org.wifibridge.model.NetworkObservation
 import org.wifibridge.model.UpstreamDropReason
@@ -25,7 +27,8 @@ class LocalHotspotExperiment(
     private val observe: () -> NetworkObservation,
     private val onChanged: () -> Unit
 ) {
-    private val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    private val appContext = context.applicationContext
+    private val wifi = appContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     private val main = Handler(Looper.getMainLooper())
     private var epoch = 0
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
@@ -39,8 +42,16 @@ class LocalHotspotExperiment(
     val runningOrStarting: Boolean
         get() = report.phase == HotspotPhase.ACTIVE || report.phase == HotspotPhase.STARTING
 
-    fun start() {
+    fun start(custom: HotspotIdentity? = null) {
         if (runningOrStarting) return
+        if (custom != null && (Build.VERSION.SDK_INT < 36 || !custom.isValid())) {
+            report = LocalHotspotReport(
+                HotspotPhase.FAILED, reasonCode = if (Build.VERSION.SDK_INT < 36)
+                    "CUSTOM_HOTSPOT_REQUIRES_ANDROID_16" else "INVALID_CUSTOM_HOTSPOT_IDENTITY"
+            )
+            onChanged()
+            return
+        }
         val before = observe()
         val radioBefore = readWifiRadioEnabled()
         details = null
@@ -72,7 +83,7 @@ class LocalHotspotExperiment(
         )
         onChanged()
         try {
-            wifi.startLocalOnlyHotspot(object : WifiManager.LocalOnlyHotspotCallback() {
+            val callback = object : WifiManager.LocalOnlyHotspotCallback() {
                 override fun onStarted(newReservation: WifiManager.LocalOnlyHotspotReservation) {
                     if (epoch != attempt || report.phase != HotspotPhase.STARTING) {
                         safeClose(newReservation)
@@ -115,7 +126,18 @@ class LocalHotspotExperiment(
                     report = report.copy(phase = HotspotPhase.FAILED, reasonCode = failureCode(reason))
                     onChanged()
                 }
-            }, main)
+            }
+            if (custom != null && Build.VERSION.SDK_INT >= 36) {
+                val config = SoftApConfiguration.Builder()
+                    .setSsid(custom.ssid)
+                    .setPassphrase(custom.passphrase, SoftApConfiguration.SECURITY_TYPE_WPA2_PSK)
+                    .build()
+                wifi.startLocalOnlyHotspotWithConfiguration(config, appContext.mainExecutor, callback)
+            } else {
+                wifi.startLocalOnlyHotspot(callback, main)
+            }
+        } catch (_: IllegalArgumentException) {
+            fail(attempt, "CUSTOM_HOTSPOT_CONFIG_REJECTED")
         } catch (_: SecurityException) {
             fail(attempt, "PERMISSION_OR_SYSTEM_RESTRICTION")
         } catch (_: UnsupportedOperationException) {
