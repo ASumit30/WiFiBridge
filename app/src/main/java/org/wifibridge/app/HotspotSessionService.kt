@@ -19,6 +19,7 @@ import org.wifibridge.connectivity.WifiConnectProxyServer
 import org.wifibridge.connectivity.LocalProxyInterfaces
 import org.wifibridge.connectivity.LocalProxyInterface
 import org.wifibridge.transport.SessionCredentials
+import org.wifibridge.model.HotspotIdentity
 import org.wifibridge.model.HotspotPhase
 import org.wifibridge.model.LocalHotspotReport
 
@@ -55,6 +56,10 @@ class HotspotSessionService : Service() {
     val proxyListeningIp: String? get() = if (proxyRunning) internetProxy?.listenAddress else null
     val proxyStatus: String get() = proxyStatusCode
     val proxyPort: Int get() = WifiConnectProxyServer.PORT
+    val proxyClientConnections: Int get() = internetProxy?.clientConnections ?: 0
+    val proxyAuthChallenges: Int get() = internetProxy?.rejectedAuthAttempts ?: 0
+    val proxyAcceptedTunnels: Int get() = internetProxy?.establishedTunnels ?: 0
+    val proxyBytesRelayed: Long get() = internetProxy?.relayedBytes ?: 0
 
     /** Private interface IPs are shown only in the screen; never exported. */
     fun availableLocalIpAddresses(): List<String> {
@@ -172,7 +177,7 @@ class HotspotSessionService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START -> {
-                if (!sessionStarted && !shuttingDown) startRequestedSession()
+                if (!sessionStarted && !shuttingDown) startRequestedSession(intent)
             }
             else -> {
                 // Never restore sharing implicitly after an OS process restart.
@@ -182,7 +187,7 @@ class HotspotSessionService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startRequestedSession() {
+    private fun startRequestedSession(intent: Intent) {
         sessionStarted = true
         try {
             createNotificationChannel()
@@ -198,7 +203,15 @@ class HotspotSessionService : Service() {
             }
             foreground = true
             wifiMonitor.start()
-            experiment.start()
+            // Custom credentials are accepted only for Android 16+ using the public API.
+            val custom = if (android.os.Build.VERSION.SDK_INT >= 36 &&
+                intent.getBooleanExtra(EXTRA_CUSTOM_IDENTITY, false)) {
+                HotspotIdentity(
+                    intent.getStringExtra(EXTRA_SSID).orEmpty(),
+                    intent.getStringExtra(EXTRA_PASSPHRASE).orEmpty()
+                )
+            } else null
+            experiment.start(custom)
             main.removeCallbacks(watchdog)
             main.postDelayed(watchdog, 2500L)
             onStateChanged?.invoke()
@@ -306,6 +319,9 @@ class HotspotSessionService : Service() {
 
     companion object {
         const val ACTION_START = "org.wifibridge.app.START_LOCAL_HOTSPOT"
+        const val EXTRA_CUSTOM_IDENTITY = "org.wifibridge.app.extra.CUSTOM_IDENTITY"
+        const val EXTRA_SSID = "org.wifibridge.app.extra.SSID"
+        const val EXTRA_PASSPHRASE = "org.wifibridge.app.extra.PASSPHRASE"
         const val ACTION_STOP = "org.wifibridge.app.STOP_LOCAL_HOTSPOT"
         private const val CHANNEL_ID = "wifibridge_local_link"
         private const val NOTIFICATION_ID = 402

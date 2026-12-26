@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import org.wifibridge.model.HotspotPhase
+import org.wifibridge.model.HotspotIdentity
 import org.wifibridge.model.LocalHotspotReport
 import org.wifibridge.model.NetworkObservation
 import org.wifibridge.model.UpstreamDropReason
@@ -25,7 +26,8 @@ class LocalHotspotExperiment(
     private val observe: () -> NetworkObservation,
     private val onChanged: () -> Unit
 ) {
-    private val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+    private val appContext = context.applicationContext
+    private val wifi = appContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     private val main = Handler(Looper.getMainLooper())
     private var epoch = 0
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
@@ -39,8 +41,16 @@ class LocalHotspotExperiment(
     val runningOrStarting: Boolean
         get() = report.phase == HotspotPhase.ACTIVE || report.phase == HotspotPhase.STARTING
 
-    fun start() {
+    fun start(custom: HotspotIdentity? = null) {
         if (runningOrStarting) return
+        if (custom != null && (!LocalHotspotCustomization.isSupported() || !custom.isValid())) {
+            report = LocalHotspotReport(
+                HotspotPhase.FAILED, reasonCode = if (!LocalHotspotCustomization.isSupported())
+                    "PUBLIC_CUSTOM_HOTSPOT_API_UNAVAILABLE" else "INVALID_CUSTOM_HOTSPOT_IDENTITY"
+            )
+            onChanged()
+            return
+        }
         val before = observe()
         val radioBefore = readWifiRadioEnabled()
         details = null
@@ -72,7 +82,7 @@ class LocalHotspotExperiment(
         )
         onChanged()
         try {
-            wifi.startLocalOnlyHotspot(object : WifiManager.LocalOnlyHotspotCallback() {
+            val callback = object : WifiManager.LocalOnlyHotspotCallback() {
                 override fun onStarted(newReservation: WifiManager.LocalOnlyHotspotReservation) {
                     if (epoch != attempt || report.phase != HotspotPhase.STARTING) {
                         safeClose(newReservation)
@@ -115,7 +125,17 @@ class LocalHotspotExperiment(
                     report = report.copy(phase = HotspotPhase.FAILED, reasonCode = failureCode(reason))
                     onChanged()
                 }
-            }, main)
+            }
+            if (custom != null && Build.VERSION.SDK_INT >= 36) {
+                val config = LocalHotspotCustomization.build(custom)
+                wifi.startLocalOnlyHotspotWithConfiguration(config, appContext.mainExecutor, callback)
+            } else {
+                wifi.startLocalOnlyHotspot(callback, main)
+            }
+        } catch (_: IllegalArgumentException) {
+            fail(attempt, "CUSTOM_HOTSPOT_CONFIG_REJECTED")
+        } catch (_: ReflectiveOperationException) {
+            fail(attempt, "CUSTOM_HOTSPOT_PUBLIC_API_CALL_FAILED")
         } catch (_: SecurityException) {
             fail(attempt, "PERMISSION_OR_SYSTEM_RESTRICTION")
         } catch (_: UnsupportedOperationException) {

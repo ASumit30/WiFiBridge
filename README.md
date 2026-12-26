@@ -4,6 +4,13 @@
 
 WiFiBridge aims to help compatible Android phones share their existing Wi-Fi Internet connection with a laptop, without root and without a laptop companion app. Android OEM/firmware restrictions mean universal support cannot be guaranteed.
 
+## v0.3.2 — Internet relay verification and identity compatibility
+- Windows **Connected, no internet** is not proof of proxy failure. A local-only hotspot does not perform NAT. Set the Windows manual HTTP proxy to the hotspot gateway on port **18888**, then authenticate and open an HTTPS site.
+- Adds live, in-memory aggregate counts for client connections, authentication challenges, authenticated CONNECT tunnels and transferred bytes. **This does not yet constitute a successful physical relay test.**
+- Adds Keystore-encrypted custom SSID/password storage where public Android **36.1** methods exist; on Android 14 the generated local-only hotspot credentials cannot be overridden using public APIs. QR pairing and a separate native system-hotspot settings shortcut remain available.
+- New troubleshooting guide: [Connectivity and custom credentials](docs/CONNECTIVITY-FIX-AND-STATIC-IDENTITY.md).
+- This remains an experimental proxy-aware HTTPS implementation, **not** transparent Windows internet tethering.
+
 ## v0.3.1 — redesigned Android interface
 - Native, graphite-dark dashboard with rounded surfaces and a live router → phone → Windows path illustration.
 - Real-time upstream Wi-Fi, hotspot and HTTPS proxy states (no fabricated Internet status).

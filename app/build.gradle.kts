@@ -1,13 +1,13 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "org.wifibridge.app"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "org.wifibridge.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 310
-        versionName = "0.3.1-dashboard-beta"
+        versionCode = 320
+        versionName = "0.3.2-connectivity-lab"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
