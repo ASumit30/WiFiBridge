@@ -5,11 +5,13 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import org.wifibridge.model.HotspotPhase
 import org.wifibridge.model.HotspotIdentity
 import org.wifibridge.model.LocalHotspotReport
 import org.wifibridge.model.NetworkObservation
 import org.wifibridge.model.UpstreamDropReason
+import org.wifibridge.model.UpstreamTransitionPolicy
 
 /** On-screen only: these secrets are NEVER added to the exported report. */
 data class HotspotConnectionDetails(val ssid: String, val passphrase: String)
@@ -31,6 +33,7 @@ class LocalHotspotExperiment(
     private val main = Handler(Looper.getMainLooper())
     private var epoch = 0
     private var reservation: WifiManager.LocalOnlyHotspotReservation? = null
+    private val upstreamTransition = UpstreamTransitionPolicy()
 
     var report: LocalHotspotReport = LocalHotspotReport()
         private set
@@ -43,6 +46,7 @@ class LocalHotspotExperiment(
 
     fun start(custom: HotspotIdentity? = null) {
         if (runningOrStarting) return
+        upstreamTransition.reset()
         if (custom != null && (!LocalHotspotCustomization.isSupported() || !custom.isValid())) {
             report = LocalHotspotReport(
                 HotspotPhase.FAILED, reasonCode = if (!LocalHotspotCustomization.isSupported())
@@ -145,47 +149,70 @@ class LocalHotspotExperiment(
         }
     }
 
+    /**
+     * Soft failures are observed for eight seconds to tolerate Wi-Fi
+     * validation churn while Android negotiates simultaneous STA/AP.
+     * This does NOT permit proxy traffic over cellular: the proxy's
+     * own Wi-Fi lease must fail closed immediately on any upstream loss.
+     */
     fun refreshObservation() {
         if (report.phase != HotspotPhase.ACTIVE) return
         val network = observe()
         val radioEnabled = readWifiRadioEnabled()
         report = report.copy(observedSamples = report.observedSamples + 1)
-        if (network.vpnDetected) {
-            report = report.copy(
-                wifiRadioEnabledAtFailure = radioEnabled,
-                wifiNetworkVisibleAtFailure = network.wifiNetworkVisible,
-                defaultValidatedAtFailure = network.defaultNetworkValidated,
-                defaultCellularAtFailure = network.defaultNetworkCellular
-            )
-            stop("VPN_DETECTED_AUTO_STOP")
-            return
-        }
-        if (!network.validatedWifiVisible ||
-            network.defaultNetworkCellular == true ||
-            network.defaultNetworkPresent == false ||
-            network.defaultNetworkValidated == false
-        ) {
-            // This deliberately does NOT keep the hotspot running and does
-            // NOT enable cellular fallback. We record the failing condition
-            // before closing the reservation so users can distinguish an
-            // Android radio transition from a router or validation failure.
-            val code = UpstreamDropReason.classify(radioEnabled, network)
-            report = report.copy(
-                wifiStayedValidated = false,
-                wifiRadioEnabledAtFailure = radioEnabled,
-                wifiNetworkVisibleAtFailure = network.wifiNetworkVisible,
-                defaultValidatedAtFailure = network.defaultNetworkValidated,
-                defaultCellularAtFailure = network.defaultNetworkCellular
-            )
-            stop(code)
-            return
-        }
-        report = report.copy(
-            wifiValidatedAfterStart = true,
-            wifiStayedValidated = report.wifiStayedValidated != false,
-            reasonCode = "HOTSPOT_RUNNING_WIFI_VALIDATED"
+
+        val hardFailure = network.vpnDetected || network.defaultNetworkCellular == true
+        val upstreamStable = network.validatedWifiVisible &&
+            network.defaultNetworkPresent != false &&
+            network.defaultNetworkValidated != false &&
+            !hardFailure
+
+        val decision = upstreamTransition.observe(
+            SystemClock.elapsedRealtime(), upstreamStable, hardFailure
         )
-        onChanged()
+        when (decision) {
+            UpstreamTransitionPolicy.Result.HARD_FAILURE -> {
+                report = report.copy(
+                    wifiStayedValidated = false,
+                    wifiRadioEnabledAtFailure = radioEnabled,
+                    wifiNetworkVisibleAtFailure = network.wifiNetworkVisible,
+                    defaultValidatedAtFailure = network.defaultNetworkValidated,
+                    defaultCellularAtFailure = network.defaultNetworkCellular
+                )
+                stop(if (network.vpnDetected) "VPN_DETECTED_AUTO_STOP"
+                    else "DEFAULT_ROUTE_SWITCHED_TO_CELLULAR")
+            }
+            UpstreamTransitionPolicy.Result.RECOVERING -> {
+                // Keep only the local AP link, never continue Internet relay
+                // while network validation/default routing is absent.
+                report = report.copy(
+                    wifiStayedValidated = false,
+                    reasonCode = "UPSTREAM_REVALIDATING_HOTSPOT_HELD",
+                    wifiRadioEnabledAtFailure = radioEnabled,
+                    wifiNetworkVisibleAtFailure = network.wifiNetworkVisible,
+                    defaultValidatedAtFailure = network.defaultNetworkValidated,
+                    defaultCellularAtFailure = network.defaultNetworkCellular
+                )
+                onChanged()
+            }
+            UpstreamTransitionPolicy.Result.EXPIRED -> {
+                report = report.copy(
+                    wifiStayedValidated = false,
+                    wifiRadioEnabledAtFailure = radioEnabled,
+                    wifiNetworkVisibleAtFailure = network.wifiNetworkVisible,
+                    defaultValidatedAtFailure = network.defaultNetworkValidated,
+                    defaultCellularAtFailure = network.defaultNetworkCellular
+                )
+                stop(UpstreamDropReason.classify(radioEnabled, network))
+            }
+            UpstreamTransitionPolicy.Result.STABLE -> {
+                report = report.copy(
+                    wifiValidatedAfterStart = true,
+                    reasonCode = "HOTSPOT_RUNNING_WIFI_VALIDATED"
+                )
+                onChanged()
+            }
+        }
     }
 
     /** We never ask Android to enable or disable Wi-Fi; read-only evidence. */
@@ -200,6 +227,7 @@ class LocalHotspotExperiment(
     /** Stop also invalidates a pending Android start callback. */
     fun stop(reasonCode: String = "USER_STOPPED") {
         if (!runningOrStarting) return
+        upstreamTransition.reset()
         ++epoch
         val old = reservation
         reservation = null

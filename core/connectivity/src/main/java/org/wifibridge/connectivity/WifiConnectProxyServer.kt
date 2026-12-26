@@ -63,7 +63,13 @@ class WifiConnectProxyServer(
 
     /** True only while the original validated Wi-Fi Network is still selected. */
     fun upstreamStillValid(): Boolean = live && try {
-        upstreamMonitor.requireValidatedWifi() == initialUpstream
+        val state = upstreamMonitor.snapshot()
+        state.validatedWifiVisible &&
+            !state.vpnDetected &&
+            state.defaultNetworkPresent != false &&
+            state.defaultNetworkValidated != false &&
+            state.defaultNetworkCellular != true &&
+            upstreamMonitor.requireValidatedWifi() == initialUpstream
     } catch (_: Exception) { false }
 
     @Synchronized
@@ -208,7 +214,8 @@ class WifiConnectProxyServer(
     @Throws(IOException::class)
     private fun requireSameWifi(): Network {
         val network = upstreamMonitor.requireValidatedWifi()
-        if (!live || network != initialUpstream) throw IOException("Upstream changed or proxy stopped")
+        if (!upstreamStillValid() || network != initialUpstream)
+            throw IOException("Wi-Fi upstream, validation or default route unavailable")
         return network
     }
 
