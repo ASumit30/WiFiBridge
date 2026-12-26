@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import org.wifibridge.connectivity.AndroidCapabilityReader
+import org.wifibridge.connectivity.LocalHotspotCustomization
 import org.wifibridge.connectivity.HotspotConnectionDetails
 import org.wifibridge.connectivity.WifiUpstreamMonitor
 import org.wifibridge.model.HotspotIdentity
@@ -95,7 +96,7 @@ class MainActivity : Activity() {
             runOnUiThread { if (::status.isInitialized) renderReport() }
         }
         createDashboard()
-        if (Build.VERSION.SDK_INT >= HotspotIdentity.MIN_PUBLIC_API) {
+        if (LocalHotspotCustomization.isSupported()) {
             identityStore.load()?.let { customName.setText(it.ssid) }
         }
 
@@ -279,10 +280,10 @@ class MainActivity : Activity() {
         val identityCard = ui.card(this)
         identityCard.addView(ui.sectionTitle(this, "✦", "Network name & password"))
         identityCard.addView(ui.spacer(this, 12))
-        val supported = Build.VERSION.SDK_INT >= HotspotIdentity.MIN_PUBLIC_API
+        val supported = LocalHotspotCustomization.isSupported()
         identityStatus = ui.text(this,
-            if (supported) "Choose fixed details for the next hotspot session (Android 16+)."
-            else "This Android version cannot apply custom local-hotspot credentials. QR pairing remains available.",
+            if (supported) "Custom local hotspot is supported by this Android build. Save fixed credentials for future sessions."
+            else "Public fixed-name/password hotspot configuration is unavailable on this device. QR pairing remains available.",
             13f, if (supported) ui.MINT else ui.WARNING
         )
         identityCard.addView(identityStatus)
@@ -601,7 +602,7 @@ class MainActivity : Activity() {
             permissionNote = ""
             val startIntent = Intent(this, HotspotSessionService::class.java)
                 .setAction(HotspotSessionService.ACTION_START)
-            if (Build.VERSION.SDK_INT >= HotspotIdentity.MIN_PUBLIC_API && identityStore.isSelected()) {
+            if (LocalHotspotCustomization.isSupported() && identityStore.isSelected()) {
                 identityStore.load()?.let { saved ->
                     startIntent.putExtra(HotspotSessionService.EXTRA_CUSTOM_IDENTITY, true)
                     startIntent.putExtra(HotspotSessionService.EXTRA_SSID, saved.ssid)
