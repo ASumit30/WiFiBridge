@@ -56,6 +56,8 @@ class HotspotSessionService : Service() {
     val proxyListeningIp: String? get() = if (proxyRunning) internetProxy?.listenAddress else null
     val proxyStatus: String get() = proxyStatusCode
     val proxyPort: Int get() = WifiConnectProxyServer.PORT
+    val proxyClientConnections: Int get() = internetProxy?.clientConnections ?: 0
+    val proxyAuthChallenges: Int get() = internetProxy?.rejectedAuthAttempts ?: 0
     val proxyAcceptedTunnels: Int get() = internetProxy?.establishedTunnels ?: 0
     val proxyBytesRelayed: Long get() = internetProxy?.relayedBytes ?: 0
 
