@@ -202,6 +202,36 @@ class MainActivity : Activity() {
         root.addView(source)
 
         root.addView(ui.spacer(this, 14))
+        val nativeMode = ui.card(this)
+        nativeMode.addView(ui.sectionTitle(this, "★", "Password-only sharing"))
+        nativeMode.addView(ui.spacer(this, 10))
+        nativeMode.addView(ui.text(
+            this,
+            "For the experience you want, use Android's system hotspot IF your phone supports sharing its existing Wi-Fi. Set a permanent name and password in system settings; Windows then connects normally. This is not the local-only hotspot or HTTPS proxy.",
+            13f, ui.TEXT
+        ))
+        nativeMode.addView(ui.spacer(this, 10))
+        nativeMode.addView(ui.text(
+            this,
+            "Before testing: switch OFF mobile data. If enabling the system hotspot disconnects the router's Wi-Fi, this phone/firmware combination does not provide working Wi-Fi-to-Wi-Fi sharing through that mode.",
+            12f, ui.WARNING
+        ))
+        nativeMode.addView(ui.spacer(this, 12))
+        nativeMode.addView(ui.button(this, "Open Android hotspot settings", primary = true).apply {
+            setOnClickListener {
+                // A local-only hotspot and Android system tethering can conflict.
+                // Release the current experimental hotspot before opening settings.
+                if (sessionService?.isRunning == true) stopHotspot()
+                try {
+                    startActivity(Intent("android.settings.TETHER_SETTINGS"))
+                } catch (_: Exception) {
+                    startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                }
+            }
+        }, LinearLayout.LayoutParams(-1, ui.dp(this, 54)))
+        root.addView(nativeMode)
+
+        root.addView(ui.spacer(this, 14))
         val link = ui.card(this)
         link.addView(ui.sectionTitle(this, "02", "Connect your laptop"))
         link.addView(ui.spacer(this, 13))
