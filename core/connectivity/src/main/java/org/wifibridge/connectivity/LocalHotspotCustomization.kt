@@ -15,8 +15,9 @@ import org.wifibridge.model.HotspotIdentity
  */
 object LocalHotspotCustomization {
     fun isSupported(): Boolean = Build.VERSION.SDK_INT >= 36 && try {
-        SoftApConfiguration.Builder::class.java
-            .getMethod("setWifiSsid", WifiSsid::class.java)
+        val api = SoftApConfiguration.Builder::class.java
+        api.getMethod("setWifiSsid", WifiSsid::class.java)
+        api.getMethod("setPassphrase", String::class.java, Int::class.javaPrimitiveType)
         true
     } catch (_: NoSuchMethodException) {
         false
@@ -31,8 +32,11 @@ object LocalHotspotCustomization {
         val setter = SoftApConfiguration.Builder::class.java
             .getMethod("setWifiSsid", WifiSsid::class.java)
         setter.invoke(builder, WifiSsid.fromBytes(identity.ssid.toByteArray(Charsets.UTF_8)))
-        return builder
-            .setPassphrase(identity.passphrase, SoftApConfiguration.SECURITY_TYPE_WPA2_PSK)
-            .build()
+        // Both setters are public as of Android API 36.1. Reflect public
+        // methods only, without ever invoking the hidden system APIs.
+        val passwordSetter = SoftApConfiguration.Builder::class.java
+            .getMethod("setPassphrase", String::class.java, Int::class.javaPrimitiveType)
+        passwordSetter.invoke(builder, identity.passphrase, SoftApConfiguration.SECURITY_TYPE_WPA2_PSK)
+        return builder.build()
     }
 }
