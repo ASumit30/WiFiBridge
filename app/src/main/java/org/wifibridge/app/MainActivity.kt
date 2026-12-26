@@ -735,10 +735,14 @@ class MainActivity : Activity() {
         proxyStopButton.isEnabled = proxyLive
         proxyCredentialButton.visibility = if (proxyLive) View.VISIBLE else View.GONE
         proxyCredentialButton.text = if (proxyCredentialsVisible) "Hide Proxy Sign-In" else "Reveal Proxy Sign-In (private)"
+        val clients = service?.proxyClientConnections ?: 0
+        val challenges = service?.proxyAuthChallenges ?: 0
         val tunnels = service?.proxyAcceptedTunnels ?: 0
         val bytes = service?.proxyBytesRelayed ?: 0L
         proxyStatusText.text = "Proxy: " + (service?.proxyStatus ?: "NOT_RUNNING") +
             if (proxyLive) "\nListening: " + (service?.proxyListeningIp ?: "?") + ":18888" +
+                "\nWindows proxy connections received: " + clients +
+                "\nProxy authentication challenges: " + challenges +
                 "\nAuthenticated HTTPS tunnels: " + tunnels +
                 "\nTCP payload relayed: " + bytes + " bytes" +
                 if (tunnels == 0) "\nNo Windows HTTPS connections detected. Enable the Windows manual proxy." else
