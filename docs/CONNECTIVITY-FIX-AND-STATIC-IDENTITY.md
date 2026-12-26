@@ -27,16 +27,16 @@ If the proxy status is not `LISTENING`, capture only the reason code. If tunnel 
 
 ## Static network name + password — platform restrictions
 
-### Android 16+ (API 36 and above)
-- Android's public `WifiManager.startLocalOnlyHotspotWithConfiguration()` can request custom hotspot credentials.
+### Android 16 builds with public API 36.1 custom-SSID support
+- Android's public `WifiManager.startLocalOnlyHotspotWithConfiguration()` is available from API 36. A **public SSID setter** (`SoftApConfiguration.Builder.setWifiSsid`) was added in API 36.1. WiFiBridge enables this feature only if that public setter is present. It intentionally does not use hidden/system-only setters.
 - Enter custom SSID (1–32 UTF-8 bytes) and WPA2 password (8–63 printable ASCII characters), then choose **Save & use fixed network identity**.
 - An Android Keystore AES/GCM key encrypts the opt-in saved identity locally. It is neither uploaded nor added to any diagnostic report.
 - Restart the local hotspot for changes to take effect. Actual support can vary by OEM and must be tested; an API call can fail on unsupported combinations.
 - Choose **Use Android-generated credentials** or **Erase saved Wi-Fi identity** at any time.
 
-### Android 10–15 (including Redmi Android 14)
+### Devices without the public custom-SSID setter (including Redmi Android 14)
 - The public LocalOnlyHotspot API cannot request a custom SSID/password. Merely presenting a form would be misleading.
-- QR pairing remains available for the generated credentials.
+- QR pairing remains available for the generated credentials. Android 36.0 builds without the public SSID setter also use Android-generated credentials.
 - The **Open system hotspot settings** shortcut opens a different manufacturer-provided tethering mode where a persistent SSID/password may be available. **It may disconnect upstream Wi-Fi and is not controlled by WiFiBridge**. Test on device, without assuming this mode can retransmit Wi-Fi.
 - No root, private/hidden APIs, device-owner privileges, undocumented workarounds, Windows companion apps or cellular fallback.
 
